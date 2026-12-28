@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; frame-src http://localhost:* http://127.0.0.1:* about:">
+<title>zzz</title>
+<link rel="stylesheet" href="../node_modules/@xterm/xterm/css/xterm.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="topo"><button id="projeto" title="Trocar de projeto"></button></header>
+<main id="mesa">
+  <div id="papel" aria-hidden="true"></div>
+  <div id="vila"></div>
+  <nav id="icones" aria-label="Aplicativos"></nav>
+  <div id="sombra-janela" hidden></div>
+  <div id="janelas"></div>
+  <div id="pedidos"></div>
+  <nav id="barra" aria-label="Janelas"></nav>
+</main>
+<div id="guarda" hidden>
+  <div data-corpo="arquivos">
+    <div class="linha-ferramentas">
+      <button data-novo="arquivo">Novo arquivo</button><button data-novo="pasta">Nova pasta</button>
+      <button id="ocultos" aria-pressed="false" title="Mostrar pastas técnicas, como node_modules e .git">Ocultos</button>
+    </div>
+    <div id="arvore" role="tree" tabindex="0"></div>
+  </div>
+  <div data-corpo="editor">
+    <div id="guias" role="tablist"></div>
+    <div id="caminho"></div>
+    <div id="palco">
+      <div id="codigo"></div>
+      <div id="comparar" hidden></div>
+      <div id="visor" hidden></div>
+      <div id="vazio"></div>
+    </div>
+  </div>
+  <div data-corpo="mudancas"><div id="mudancas"></div></div>
+  <div data-corpo="rodar"><div id="rodar"><div id="rodar-tela"></div></div></div>
+  <div data-corpo="buscar"><div id="buscar"></div></div>
+  <div data-corpo="git"><div id="git"></div></div>
+  <span data-extra="agentes"><button id="novo-agente">Novo agente</button><button id="todos-chats" title="Abrir o chat de cada agente, lado a lado">Ver todos os chats</button></span>
+  <div data-corpo="agentes"><div id="agentes"></div><div id="detalhe" hidden></div></div>
+  <span data-extra="claude" id="claude-acoes"></span>
+  <div data-corpo="claude">
+    <div id="claude-tela"></div>
+    <p id="etapa" role="status"></p>
+    <form id="conversa">
+      <div class="alvo"><button type="button" id="alvo" title="Escolher outro agente"></button><button type="button" id="contexto" aria-pressed="true"></button></div>
+      <div class="caixa"><textarea id="mensagem" rows="2" aria-label="Mensagem"></textarea><button>Enviar</button></div>
+      <p id="aviso" role="status"></p>
+    </form>
+  </div>
+  <div data-corpo="terminal"><div id="terminais-guias"></div><div id="terminais"></div></div>
+</div>
+<div id="inicio" hidden></div>
+<dialog id="janela"></dialog>
+<div id="menu" role="menu" hidden></div>
+<div id="recados" aria-live="polite"></div>
+<script src="../node_modules/@xterm/xterm/lib/xterm.js"></script>
+<script src="../node_modules/@xterm/addon-fit/lib/addon-fit.js"></script>
+<script src="../node_modules/monaco-editor/min/vs/nls/lang/pt-br.js"></script>
+<script src="../node_modules/monaco-editor/min/vs/loader.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>

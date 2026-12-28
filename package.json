@@ -1,0 +1,21 @@
+{
+  "name": "zzz",
+  "productName": "zzz",
+  "version": "0.1.0",
+  "private": true,
+  "description": "IDE pessoal com Claude no terminal e agentes em forma de bichinhos",
+  "main": "main/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/unit.test.js && node test/agentes.e2e.js && node test/arquivos.e2e.js && node test/janelas.e2e.js && node test/novidades.e2e.js && node test/permissoes.e2e.js"
+  },
+  "dependencies": {
+    "@lydell/node-pty": "1.2.0-beta.19",
+    "@xterm/addon-fit": "0.11.0",
+    "@xterm/xterm": "6.0.0",
+    "monaco-editor": "0.58.0"
+  },
+  "devDependencies": {
+    "electron": "45.8.2"
+  }
+}

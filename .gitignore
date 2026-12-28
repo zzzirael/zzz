@@ -1,0 +1,33 @@
+# Programas baixados (npm install recria)
+node_modules/
+.tools/
+
+# Senhas, chaves e configurações só deste computador
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.p12
+credentials*.json
+secrets*.json
+.npmrc
+.claude/settings.local.json
+.claude/.credentials.json
+CLAUDE.local.md
+
+# Dados que o zzz guarda enquanto roda
+/dados/
+/alteracoes/
+/userData/
+
+# Gravações, registros e sobras
+/video-*.mp4
+*.log
+*.tmp
+dist/
+out/
+Thumbs.db
+desktop.ini
+.DS_Store

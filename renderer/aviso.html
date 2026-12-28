@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'">
+<title>Aviso do zzz</title>
+<style>
+  body { margin: 0; height: 100vh; overflow: hidden; background: #f4efe3; color: #1b2b28; font: 14px/1.4 "Segoe UI Variable Text", "Segoe UI", sans-serif; user-select: none; }
+  main { position: relative; box-sizing: border-box; height: 100%; border: 3px solid #f2b84b; }
+  main.pronto { border-color: #6fae4e; } main.erro { border-color: #d9583a; }
+  #abrir { display: flex; align-items: center; gap: 12px; height: 100%; box-sizing: border-box; padding: 8px 34px 8px 12px; color: inherit; text-decoration: none; }
+  #arte { flex: none; animation: chama .4s steps(3) infinite alternate; }
+  .pronto #arte { animation-iteration-count: 6; }
+  #arte svg { display: block; overflow: visible; }
+  strong { display: block; font-size: 15px; }
+  #texto { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+  .palpebra { opacity: 0; }
+  #x { position: absolute; top: 4px; right: 4px; padding: 0 7px; font-size: 19px; line-height: 24px; color: inherit; text-decoration: none; }
+  #x:hover { background: #1b2b2820; }
+  @keyframes chama { to { transform: translateY(-7px); } }
+  @media (prefers-reduced-motion: reduce) { #arte { animation: none; } }
+</style>
+</head>
+<body>
+<main><a id="abrir" href="aviso.html?#abrir"><span id="arte"></span><span><strong id="titulo"></strong><span id="texto"></span></span></a><a id="x" href="aviso.html?#fechar" aria-label="Fechar">×</a></main>
+<script type="module" src="aviso.js"></script>
+</body>
+</html>
