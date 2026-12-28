@@ -15,6 +15,7 @@ const { isBroad } = require('./pastas');
 const { search } = require('./search');
 const { detect, strip, localUrl, serveSite } = require('./runner');
 const { GitHub, parseRemote } = require('./github');
+const { readPipelines, runView, jobView } = require('./pipeline');
 const { Watcher, Notifier } = require('./notifier');
 const { readLimits, current } = require('./limits');
 
@@ -525,6 +526,24 @@ handle('gh:publish', async a => {
   const r = await github.create(a);
   await git('remote', 'add', 'origin', r.clone);
   return r;
+});
+// Pipeline: só consulta. Nenhuma destas chamadas cria, muda ou manda rodar nada.
+const repoHere = async () => parseRemote((await git('config', '--get', 'remote.origin.url').catch(() => '')).trim());
+handle('pipeline:get', async () => {
+  const pipelines = readPipelines(root), out = { pipelines, runs: [], note: '' };
+  if (!pipelines.length) return out;
+  const r = await repoHere();
+  if (!r) return { ...out, note: 'Este projeto ainda não está no GitHub, então aqui aparece só o desenho.' };
+  try {
+    if (!(await github.auth())) return { ...out, note: 'Entre no GitHub para ver aqui se ela passou ou quebrou.' };
+    out.runs = ((await github.api(`/repos/${r.full}/actions/runs?per_page=50`)).workflow_runs || []).map(runView);
+  } catch (e) { out.note = e.message; }
+  return out;
+});
+handle('pipeline:jobs', async id => {
+  const r = await repoHere();
+  if (!r || !Number.isSafeInteger(id)) return [];
+  return ((await github.api(`/repos/${r.full}/actions/runs/${id}/jobs?per_page=100`)).jobs || []).map(jobView);
 });
 handle('gh:open', url => { if (/^https:\/\/github\.com\//.test(url)) return shell.openExternal(url); throw new Error('Endereço recusado.'); });
 

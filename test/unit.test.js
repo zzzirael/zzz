@@ -183,6 +183,27 @@ test('reconhece o projeto, acha o endereço e não serve pasta oculta', async ()
   s.stop();
 });
 
+test('desenha a pipeline a partir do arquivo', () => {
+  const { toDrawing, parseYaml, jobView, runView } = require('../main/pipeline');
+  const p = toDrawing('.github/workflows/ci.yml', [
+    'name: "Testes: tudo" # comentário', 'on:', '  push:', '    branches: [main, "dev"]', '  pull_request:', 'jobs:',
+    '  testar:', '    runs-on: ${{ matrix.os }}', '    strategy: { matrix: { os: [windows-latest, ubuntu-latest] } }', '    steps:', '    - uses: actions/checkout@v4', '    - uses: actions/setup-node@v4', '      with:', '        node-version: 22',
+    '    - run: |', '        # prepara', '        npm ci', '', '        echo "a: b"', '    - name: Conferir: tudo', '      run: npm test',
+    '  montar:', '    name: Montar o jogo', '    needs: testar', '    steps:', '      - run: npm run build # rápido',
+    '  publicar:', '    needs:', '      - testar', '      - montar', '    steps:', '      - run: echo oi', ''].join('\r\n'));
+  assert.equal(p.name, 'Testes: tudo');
+  assert.deepEqual(p.when, ['a cada envio para main, dev', 'a cada pull request']);
+  assert.deepEqual(p.jobs.map(j => [j.name, j.level]), [['testar', 0], ['Montar o jogo', 1], ['publicar', 2]]);
+  assert.deepEqual(p.jobs[0].steps, ['Baixar o código', 'Preparar Node.js', 'Instalar dependências', 'Conferir: tudo']);
+  assert.deepEqual(p.jobs[1].steps, ['Montar']);
+  assert.equal(toDrawing('x.yml', 'on: push\njobs:\n  a:\n    needs: b\n  b:\n    needs: a\n').jobs.length, 2); // dependência em círculo não trava
+  assert.throws(() => toDrawing('x.yml', 'isto não é uma pipeline'));
+  assert.equal(parseYaml(''), null);
+  assert.equal(runView({ id: 1, path: '.github/workflows/ci.yml@refs/heads/main', status: 'completed', conclusion: 'failure' }).state, 'quebrou');
+  const j = jobView({ name: 'testar', status: 'in_progress', steps: [{ name: 'Set up job', status: 'completed', conclusion: 'success' }, { name: 'Run npm test', status: 'in_progress' }, { name: 'Post Run actions/checkout@v4', status: 'queued' }] });
+  assert.deepEqual([j.state, j.steps], ['rodando', [{ name: 'Testar', state: 'rodando' }]]);
+});
+
 test('entende endereços do GitHub', () => {
   for (const u of ['https://github.com/a/b.git', 'https://github.com/a/b', 'git@github.com:a/b.git', 'ssh://git@github.com/a/b.git']) assert.equal(parseRemote(u).full, 'a/b');
   for (const u of ['https://github.com.evil.com/a/b', 'https://gitlab.com/a/b', '', 'C:/x/y']) assert.equal(parseRemote(u), null);

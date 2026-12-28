@@ -436,3 +436,35 @@ dialog label { display: grid; gap: 4px; font-size: 13px; color: var(--fraco); }
 .gh-repo .sobre { font-size: 13px; color: #c3d2cb; } .gh-repo > button:not(.forte) { background: #ffffff12; }
 .gh-repo .aqui { color: #9fd18b; font-size: 13px; }
 .gh-selo { flex: none; padding: 0 6px; font-size: 12px; color: var(--fraco); box-shadow: inset 0 0 0 1px #52695f; } .gh-selo.privado { color: var(--mel); box-shadow: inset 0 0 0 1px #8f7434; }
+
+/* pipeline */
+#pipeline { flex: 1; min-height: 0; display: flex; flex-direction: column; --ver: #52695f; }
+#pipeline [data-ver=ok] { --ver: #6fbf5a; } #pipeline [data-ver=quebrou] { --ver: #e5684d; } #pipeline [data-ver=rodando] { --ver: var(--mel); } #pipeline :is([data-ver=parada], [data-ver=espera], [data-ver=pulou], [data-ver=cancelou]) { --ver: #52695f; }
+.pipe-vazio { margin: auto; padding: 20px; max-width: 340px; display: grid; gap: 8px; justify-items: center; text-align: center; } .pipe-vazio p { color: var(--fraco); }
+.pipe-abas { flex: none; display: flex; overflow-x: auto; background: #1f3631; }
+.pipe-abas button { display: flex; align-items: center; gap: 7px; padding: 8px 14px; color: var(--fraco); } .pipe-abas [aria-selected=true] { color: var(--texto); font-weight: 600; background: var(--painel); }
+.pipe-abas i, .pipe-antes i { width: 10px; height: 10px; background: var(--ver); }
+.pipe-topo { flex: none; display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: #0f1b19; box-shadow: inset 4px 0 0 var(--ver); }
+.pipe-topo > div { flex: 1; min-width: 0; } .pipe-topo b, .pipe-topo small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .pipe-topo small, .estacao small, .pipe-antes small { color: var(--fraco); font-size: 12.5px; }
+.pipe-topo button { flex: none; background: #ffffff12; }
+.esteira { flex: 1; min-height: 0; overflow: auto; display: flex; align-items: safe center; padding: 16px; }
+.coluna-etapas { flex: none; display: grid; gap: 14px; margin: auto 0; }
+.estacao { width: 216px; background: #22393a; box-shadow: inset 0 4px 0 var(--ver), 0 4px 0 #0c1615; }
+.estacao header { display: flex; align-items: center; gap: 8px; padding: 14px 10px 8px; } .estacao header > div { min-width: 0; } .estacao b, .estacao small { display: block; overflow-wrap: anywhere; }
+.estacao ol { list-style: none; margin: 0; padding: 0 10px 12px; display: grid; gap: 6px; }
+.estacao li { display: flex; gap: 8px; align-items: baseline; font-size: 13px; min-width: 0; } .estacao li span { overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.estacao li i { flex: none; width: 10px; height: 10px; background: var(--ver); } .estacao li[data-ver=quebrou] { color: var(--erro); font-weight: 600; } .estacao li[data-ver=pulou] { color: var(--fraco); }
+.estacao[data-ver=parada] .palpebra, .estacao[data-ver=espera] .palpebra { animation: none; opacity: 1; }
+.estacao[data-ver=pulou] .operario, .estacao[data-ver=cancelou] .operario { filter: grayscale(.8) brightness(.7); }
+.estacao[data-ver=rodando] .corpo { animation: pula .44s steps(2) infinite alternate; }
+.estacao[data-ver=quebrou] .operario { transform: rotate(-90deg); }
+.estacao li[data-ver=rodando] i { animation: pisca-ponto .8s steps(2) infinite; }
+.pipe-seta { flex: none; align-self: center; position: relative; width: 44px; height: 6px; margin: 0 8px 0 4px; background: repeating-linear-gradient(90deg, var(--ver) 0 8px, transparent 8px 12px); }
+.pipe-seta::after { content: ''; position: absolute; right: -8px; top: -5px; border: 8px solid transparent; border-left-color: var(--ver); border-right: 0; }
+.unica .coluna-etapas { flex: 1; min-width: 0; } .unica .estacao { width: auto; }
+.unica ol { display: flex; flex-wrap: wrap; gap: 10px 26px; } .unica li { position: relative; width: 132px; min-height: 62px; padding: 9px 10px; flex-direction: column; background: #16282a; box-shadow: inset 0 3px 0 var(--ver); }
+.unica li:not(:last-child)::after { content: ''; position: absolute; right: -19px; top: 24px; border: 7px solid transparent; border-left: 10px solid var(--ver); border-right: 0; }
+.pipe-antes { flex: none; display: flex; align-items: center; gap: 4px; padding: 6px 12px; border-top: 1px solid var(--linha); } .pipe-antes small { margin-right: 6px; }
+.pipe-antes button { padding: 6px; } .pipe-antes [aria-pressed=true] { box-shadow: inset 0 0 0 2px var(--texto); } .pipe-antes i, .pipe-antes button { display: block; }
+#pipeline > .nota { flex: none; padding: 8px 12px; font-size: 13px; }
+@media (prefers-reduced-motion: reduce) { .estacao li i { animation: none !important; } }

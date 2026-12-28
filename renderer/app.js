@@ -3,9 +3,10 @@ import { initEditor, open, openDiff, edited, filesChanged, renamed, closeAll, sa
 import { onStep, ensureClaude, ensureShell, resetTerms } from './terms.js';
 import { initDesk, loadLayout, openApp, setBadge } from './janelas.js';
 import { loadAgents, talk, who } from './crew.js';
-import { refreshGit, clone, loadAccount } from './gitpane.js';
+import { refreshGit, clone, loadAccount, onAccount } from './gitpane.js';
 import { loadRun, resetRun } from './rodar.js';
 import { openSearch, focusSearch, resetSearch } from './buscar.js';
+import { loadPipeline, resetPipeline } from './pipeline.js';
 import './pedidos.js';
 import { modeButton } from './modos.js';
 import { resetChats } from './chats.js';
@@ -169,9 +170,10 @@ async function enter(p) {
   $('#inicio').hidden = true;
   $('#projeto').replaceChildren(h('span', { svg: drawLogo(28) }), h('strong', {}, p.name), h('i', { class: 'seta-baixo' }));
   expanded.clear(); touched.clear(); selected = null;
-  closeAll(); resetTerms(); resetChats(); resetRun(); resetSearch();
+  closeAll(); resetTerms(); resetChats(); resetRun(); resetSearch(); resetPipeline();
   await Promise.all([loadRun(), drawTree(), loadAgents(), drawChanges(), refreshGit()]);
   loadLayout(p.root);
+  loadPipeline();
 }
 
 const canLeave = async () => {
@@ -206,6 +208,7 @@ on('fs:changed', paths => {
   treeTimer = setTimeout(() => {
     if (paths.some(p => p !== '.git')) { drawTree(); drawChanges(); }
     if (paths.some(p => /[\\/]\.claude[\\/]agents/i.test(p))) loadAgents();
+    if (paths.some(p => /[\\/]\.github([\\/]|$)/i.test(p))) loadPipeline();
     refreshGit();
   }, 250);
 });
@@ -217,10 +220,11 @@ on('open', (p, line) => attempt(open)(p, { line, focus: false }));
 $('#vazio').replaceChildren(h('span', { svg: drawLogo(96) }), h('p', {}, 'Escolha um arquivo em Arquivos, ou aperte Ctrl P. Para procurar um texto, Ctrl Shift F.'));
 // Ao abrir a janela, confere de novo: um arquivo novo pode mudar o jeito de rodar.
 function loadOptions() { if (project.root) loadRun().catch(() => {}); }
-initDesk({ open: { claude: ensureClaude, terminal: ensureShell, git: refreshGit, mudancas: drawChanges, arquivos: drawTree, rodar: loadOptions, buscar: focusSearch } });
+initDesk({ open: { claude: ensureClaude, terminal: ensureShell, git: refreshGit, mudancas: drawChanges, arquivos: drawTree, rodar: loadOptions, buscar: focusSearch, pipeline: () => loadPipeline() } });
 await import('./topo.js');
 await initEditor();
 const now = await call('project:current');
 if (now) await enter(now); else await welcome();
+onAccount(() => loadPipeline());
 document.body.dataset.pronto = '1';
 loadAccount();

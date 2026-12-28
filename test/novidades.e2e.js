@@ -16,6 +16,7 @@ const claude = async a => { await app(a, 'claude'); await a.until(() => a.js("do
   const asking = () => a.js("!!document.querySelector('#etapa').textContent");
   if (await a.until(asking, 'pergunta', 9000).catch(() => 0)) await a.until(async () => { if (!(await asking())) return true; await a.js("zzz.send('term:write','claude','\\x1b')"); await sleep(700); return false; }, 'pergunta fechar', 8000);
 };
+const zzzLogin = async a => { await a.js("document.querySelector('#conta').click()"); await sleep(300); await press(a, '.gh-conta', 'Entrar'); await a.until(() => a.js("document.querySelector('#conta').textContent==='bichinho'"), 'entrar'); await a.js("document.querySelector('#janela-git .bt-x').click()"); };
 const toastWindow = async a => (await (await fetch(`http://127.0.0.1:${a.port}/json`)).json()).find(t => t.url.includes('aviso.html'));
 
 const parts = {
@@ -143,6 +144,44 @@ const parts = {
     execFileSync(findGit(), ['init', '-q'], { cwd: a.project });
     check('publicar é recusado mesmo se já houver Git', /Abra só a pasta/.test(await a.js("zzz.call('gh:publish',{name:'x'}).then(()=>'',e=>e.message)")) && !a.gh.asked.includes('POST /user/repos'));
     await sleep(500); await a.shot('trava');
+    return a;
+  },
+
+  async pipeline() {
+    const a = await launch();
+    await ready(a); await app(a, 'pipeline');
+    const text = () => a.js("document.querySelector('#pipeline').textContent");
+    await a.until(async () => (await text()).includes('não tem pipeline'), 'vazio');
+    check('sem pipeline, explica e não oferece criar', !await a.js("document.querySelectorAll('#pipeline button').length"));
+    const dir = path.join(a.project, '.github', 'workflows'); fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'jogo.yml'), 'name: Jogo\non:\n  push:\n    branches: [main]\njobs:\n  testar:\n    name: Testar\n    steps:\n      - uses: actions/checkout@v4\n      - run: npm ci\n      - run: npm test\n  arte:\n    name: Conferir arte\n    steps:\n      - uses: actions/checkout@v4\n      - name: Conferir tamanho das imagens\n        run: node arte.js\n  montar:\n    name: Montar\n    needs: [testar, arte]\n    steps:\n      - uses: actions/checkout@v4\n      - run: npm run build\n  publicar:\n    name: Publicar\n    needs: montar\n    steps:\n      - name: Enviar a versão\n        run: node envia.js\n');
+    await a.until(() => a.js("document.querySelectorAll('.estacao').length===4"), 'desenhar sozinha');
+    check('aparece desenhada assim que o arquivo é criado', await a.js("document.querySelectorAll('.coluna-etapas').length") === 3);
+    check('sem GitHub, mostra só o desenho', (await text()).includes('ainda não está no GitHub'));
+    const git = (...x) => execFileSync(findGit(), x, { cwd: a.project, stdio: 'ignore' });
+    git('init', '-q', '-b', 'main'); git('remote', 'add', 'origin', 'https://github.com/bichinho/site.git');
+    const at = m => new Date(Date.now() - m * 60000).toISOString(), done = (name, conclusion = 'success') => ({ name, status: 'completed', conclusion }), wait = name => ({ name, status: 'queued' });
+    const run = (id, status, conclusion, title, m) => ({ id, path: '.github/workflows/jogo.yml', status, conclusion, display_title: title, head_branch: 'main', run_started_at: at(m), html_url: `https://github.com/bichinho/site/actions/runs/${id}` });
+    const start = done('Set up job');
+    a.gh.runs = [run(3, 'in_progress', null, 'Pulo mais alto', 2), run(2, 'completed', 'failure', 'Muda a gravidade', 90), run(1, 'completed', 'success', 'Primeira fase', 1500)];
+    a.gh.jobs = { 3: [{ ...done('Testar'), started_at: at(2), completed_at: at(1), steps: [start, done('Run actions/checkout@v4'), done('Run npm ci'), done('Run npm test')] }, { ...done('Conferir arte'), started_at: at(2), completed_at: at(1.4), steps: [start, done('Run actions/checkout@v4'), done('Conferir tamanho das imagens')] },
+      { name: 'Montar', status: 'in_progress', started_at: at(1), steps: [start, done('Run actions/checkout@v4'), { name: 'Run npm run build', status: 'in_progress' }] }, { ...wait('Publicar'), steps: [] }],
+    2: [{ ...done('Testar', 'failure'), started_at: at(90), completed_at: at(89), steps: [start, done('Run actions/checkout@v4'), done('Run npm ci'), done('Run npm test', 'failure')] }, { ...done('Conferir arte'), steps: [] }, { ...done('Montar', 'skipped'), steps: [] }, { ...done('Publicar', 'skipped'), steps: [] }] };
+    await zzzLogin(a);
+    const states = () => a.js("[...document.querySelectorAll('.estacao')].map(e=>e.dataset.ver).join()");
+    await a.until(async () => await states() === 'ok,ok,rodando,espera', 'estado ao vivo');
+    check('mostra ao vivo o que passou, roda e espera', /Rodando: Pulo mais alto/.test(await text()));
+    check('o ícone avisa que está rodando', await a.js("document.querySelector('#icones [data-app=pipeline] .selo').textContent") === '▶');
+    await sleep(300); await a.shot('pipeline');
+    await a.js("document.querySelectorAll('.pipe-antes button')[1].click()");
+    await a.until(async () => await states() === 'quebrou,ok,pulou,pulou', 'vez anterior');
+    check('mostra em que passo quebrou', await a.js("document.querySelector('.estacao li[data-ver=quebrou]').textContent") === 'Testar');
+    await sleep(300); await a.shot('pipeline-quebrou');
+    fs.writeFileSync(path.join(dir, 'so-uma.yml'), 'name: Testes\non: [push, pull_request]\njobs:\n  testes:\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/setup-node@v4\n      - run: npm ci\n      - run: npm test\n');
+    await a.until(() => a.js("document.querySelectorAll('.pipe-abas button').length===2"), 'abas');
+    await press(a, '.pipe-abas', 'Testes'); await sleep(400);
+    check('com uma etapa só, os passos viram a esteira', await a.js("document.querySelectorAll('.unica li').length") === 4); await a.shot('pipeline-uma');
+    check('só consulta o GitHub', a.gh.asked.filter(x => x.includes('/actions/')).length > 0 && a.gh.asked.filter(x => x.includes('/actions/')).every(x => x.startsWith('GET ')));
     return a;
   },
 

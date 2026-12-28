@@ -9,6 +9,7 @@ const ICONS = {
   mudancas: ['rrrrrrgggggg', 'rrrrrrgggggg', 'rrrrrrggwggg', 'rwwwrrgwwwgg', 'rrrrrrggwggg', 'rrrrrrgggggg', 'rwwwrrgwwwgg', 'rrrrrrgggggg', 'rwwrrrgwwggg', 'rrrrrrgggggg'],
   git: ['bbb......ggg', 'bbb......ggg', 'bbb......ggg', '.s........s.', '.s........s.', '.s.......ss.', '.sssssssss..', '.s..........', '.s..........', 'yyy.........', 'yyy.........', 'yyy.........'],
   rodar: ['kkkkkkkkkkkk', 'kggggggggggk', 'kgggwggggggk', 'kgggwwgggggk', 'kgggwwwggggk', 'kgggwwwwgggk', 'kgggwwwggggk', 'kgggwwgggggk', 'kgggwggggggk', 'kggggggggggk', 'kkkkkkkkkkkk'],
+  pipeline: ['...tttttt...', '...ttnntt...', '...ttnntt...', '...tttttt...', '...tttttt...', 'gggggggyyyyy', 'kkkkkkkkkkkk', 'kskkskkskksk', 'kkkkkkkkkkkk', '.s........s.', '.s........s.'],
   buscar: ['...sssss....', '..scccccs...', '.sccwwcccs..', '.scwwccccs..', '.scwcccccs..', '.scccccccs..', '..scccccs...', '...sssssnn..', '........nnn.', '.........nnn', '..........nn'],
 };
 export const appIcon = (id, size) => (APPS[id]?.icon ? APPS[id].icon(size) : id === 'claude' ? drawSprite({ oficio: '' }, size) : id === 'agentes' ? drawSprite({ oficio: 'lider' }, size)
@@ -24,6 +25,7 @@ const APPS = {
   mudancas: { title: 'Alterações', at: [0.14, 0.1, 360, 420] },
   rodar: { title: 'Rodar', at: [0.16, 0.05, 0.46, 0.74] },
   git: { title: 'GitHub', at: [0.16, 0.06, 400, 0.74] },
+  pipeline: { title: 'Pipeline', at: [0.14, 0.1, 0.62, 0.6] },
   buscar: { title: 'Buscar', at: [0.61, 0.04, 0.34, 0.72] },
 };
 const MIN_W = 260, MIN_H = 180;

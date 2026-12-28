@@ -86,6 +86,9 @@ function mockGithub() {
     if (req.url === '/user') return say({ login: 'bichinho', name: 'Bichinho', id: 7, html_url: 'https://github.com/bichinho', avatar_url: '' });
     if (req.url.startsWith('/user/repos') && req.method === 'GET') return say(gh.repos);
     if (req.url === '/user/repos') { const r = repo(body.name, { private: body.private, description: body.description }); gh.repos.unshift(r); return say(r, 201); }
+    if (/\/actions\/runs\?/.test(req.url)) return say({ workflow_runs: gh.runs || [] });
+    const run = /\/actions\/runs\/(\d+)\/jobs/.exec(req.url);
+    if (run) return say({ jobs: gh.jobs?.[run[1]] || [] });
     const r = gh.repos.find(x => `/repos/${x.full_name}` === req.url);
     return r ? say(r) : say({ message: 'Not Found' }, 404);
   });
