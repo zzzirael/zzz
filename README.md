@@ -15,6 +15,7 @@ Uma IDE pessoal feita em volta do [Claude Code](https://code.claude.com/docs). E
 - **Desfazer o que o Claude mudou**, mesmo depois de fechar e abrir o app.
 - **Usar o GitHub** com a sua conta: baixar, puxar, enviar e publicar.
 - **Ver a pipeline do projeto.** As etapas aparecem como uma esteira, com o que passou, o que quebrou e o histórico. Peça ao Claude com `/pipeline`, que ele cria e, quando você pedir, roda. As do GitHub Actions também aparecem.
+- **Conversar sem poluição.** A aba Chat mostra só as mensagens, a lista de tarefas e o que o Claude está fazendo agora, com o tempo. A aba Detalhado mostra a tela inteira do Claude Code.
 - **Perguntar ao lado.** `/btw` abre uma barra para uma pergunta rápida, sem parar o Claude nem misturar com a conversa.
 - **Acompanhar o limite do plano** do Claude e a hora em que ele reseta.
 - E também: editor de código, terminal, busca dentro dos arquivos e visualizador de imagem, áudio e vídeo.

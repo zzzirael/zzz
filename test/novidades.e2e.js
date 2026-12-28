@@ -235,6 +235,7 @@ const parts = {
   async fixas() {
     const a = await launch();
     await ready(a); await claude(a);
+    await a.js("document.querySelector('#visao [data-visao=detalhe]').click()");
     for (let i = 0; i < 5; i++) { const n = a.log.length; await say(a, `linha ${i}\nduas\ntres\nquatro`); await a.until(() => a.log.length > n, 'mensagem ' + i); await a.until(() => a.js("document.querySelector('.agente').dataset.estado==='done'"), 'fim ' + i); await sleep(500); }
     const rows = () => a.js("document.querySelector('#claude-tela .xterm-rows').innerText");
     check('a barra de rolagem aparece', await a.js("(b=>getComputedStyle(b).opacity==='1'&&b.offsetWidth>8&&b.querySelector('.slider').offsetHeight<b.offsetHeight)(document.querySelector('#claude-tela .term.rola .scrollbar.vertical'))"));
@@ -263,6 +264,40 @@ const parts = {
     await say(a, 'verde limão');
     await a.until(() => a.log.some(l => l.results && l.all.includes('verde limão')), 'resposta escrita', 6000).then(() => check('escrever no campo responde a pergunta', true), () => check('escrever no campo responde a pergunta', false));
     await a.until(() => a.js("document.querySelector('#perguntas').hidden"), 'sumir'); check('respondida, a pergunta sai', true);
+    await a.until(() => a.js("/Qual cor do herói\\?\\s+verde limão/.test(document.querySelector('#papo').innerText)"), 'registro', 6000).then(() => check('sua resposta fica registrada no chat', true), async () => check('sua resposta fica registrada no chat', false, await a.js("document.querySelector('#papo').innerText")));
+    return a;
+  },
+
+  async papo() {
+    const a = await launch();
+    await ready(a); await claude(a);
+    const tela = () => a.js("document.querySelector('#papo').hidden?'':document.querySelector('#papo').innerText"), visao = () => a.js("document.querySelector('#claude-tela').dataset.visao");
+    await a.until(async () => await visao() === 'chat', 'voltar para o chat', 8000);
+    check('depois da pergunta inicial, abre no Chat', true);
+    await say(a, 'TAREFAS_TESTE melhora a cidade');
+    await a.until(async () => /Desenhando os prédios/.test(await tela()) || /Permitir/.test(await a.js("document.querySelector('#perguntas').innerText")), 'terceiro passo', 25000);
+    check('a ferramenta de tarefas já vem carregada', a.log.some(l => l.tools.includes('mcp__zzz__tarefas')));
+    if (await a.js("!!document.querySelector('#perguntas .permitir')")) { await sleep(700); await a.shot('papo-pergunta'); check('com pergunta, continua no Chat', await visao() === 'chat'); await a.js("document.querySelector('#perguntas .permitir').click()"); }
+    await sleep(1800);
+    check('lista com feita, fazendo e pendente', await a.js("[...document.querySelectorAll('.papo-tarefas li')].map(l=>l.className.split(' ')[0]).join()") === 'feita,fazendo,pendente');
+    check('mostra a ação e o tempo passando', /Desenhando os prédios\s+\d+ s/.test(await tela()), await tela());
+    check('mensagens limpas, ações dobradas', /melhora a cidade[^]*Vou melhorar a cidade[^]*Fez 2 ações[^]*A arte está lida/.test(await tela()) && !/PROGRESSO|\*\*|return nil/.test(await tela()), await tela());
+    check('sua mensagem aparece uma vez só', await a.js("document.querySelectorAll('.papo-voce').length") === 1);
+    await a.shot('papo');
+    await say(a, 'mais uma coisa: põe chuva'); await sleep(500);
+    check('mensagem no meio do trabalho aparece na hora', /põe chuva/.test(await tela()));
+    await a.until(async () => /Terminou/.test(await tela()), 'terminar', 15000); await sleep(1200);
+    check('e não some nem repete depois', (await tela()).split('põe chuva').length === 2, await tela());
+    check('tabela vira tabela', await a.js("document.querySelectorAll('#papo td').length") === 2);
+    await a.shot('papo-fim');
+    await a.js("document.querySelector('#visao [data-visao=detalhe]').click()"); await sleep(300);
+    check('Detalhado mostra a tela inteira', await a.js("document.querySelector('#papo').hidden&&!document.querySelector('#claude-tela .term').inert")); await a.shot('papo-detalhado');
+    await a.js("document.querySelector('#visao [data-visao=chat]').click()");
+    await press(a, '#claude-acoes', 'Anteriores'); await a.until(async () => await visao() === 'detalhe', 'escolher conversa', 3000).then(() => check('escolher conversa antiga abre o Detalhado', true), () => check('escolher conversa antiga abre o Detalhado', false));
+    await sleep(3000); check('e fica lá enquanto você escolhe', await visao() === 'detalhe'); await a.shot('papo-anteriores');
+    await a.js("zzz.send('term:write','claude','\\r')");
+    await a.until(async () => await visao() === 'chat', 'voltar', 9000).then(() => check('escolhida, volta ao Chat', true), () => check('escolhida, volta ao Chat', false)); await sleep(1200);
+    check('com a conversa antiga inteira', /melhora a cidade[^]*Prontinho/.test(await tela()), await tela());
     return a;
   },
 

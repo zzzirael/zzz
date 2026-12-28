@@ -31,10 +31,20 @@ function explain(p) {
 
 // O básico de Markdown, montado com nós de texto: nada do plano vira HTML.
 export function rich(text) {
-  const inline = s => s.split(/(`[^`]+`|\*\*[^*]+\*\*)/).filter(Boolean).map(x => (x.length > 2 && x[0] === '`' ? h('code', {}, x.slice(1, -1)) : x.length > 4 && x.startsWith('**') ? h('b', {}, x.slice(2, -2)) : x));
+  const inline = s => s.replace(/(?<!!)\[([^\]]+)\]\([^)\s]+\)/g, '$1').split(/(`[^`]+`|\*\*[^*]+\*\*)/).filter(Boolean).map(x => (x.length > 2 && x[0] === '`' ? h('code', {}, x.slice(1, -1)) : x.length > 4 && x.startsWith('**') ? h('b', {}, x.slice(2, -2)) : x));
   let code = null;
   const out = [];
   for (const line of String(text).split(/\r?\n/)) {
+    // Tabela: linhas seguidas que começam e terminam com barra.
+    if (!code && /^\s*\|.*\|\s*$/.test(line)) {
+      const cells = line.trim().slice(1, -1).split(/(?<!\\)\|/).map(x => x.trim().replace(/\\\|/g, '|'));
+      const last = out[out.length - 1];
+      if (cells.every(x => /^:?-+:?$/.test(x))) continue;
+      const row = tag => h('tr', {}, cells.map(x => h(tag, {}, inline(x))));
+      if (last?.classList.contains('tabela')) last.firstChild.append(row('td')); else out.push(h('div', { class: 'tabela' }, h('table', {}, row('th'))));
+      continue;
+    }
+    if (!code && /^\s*([-*_])\s*(\1\s*){2,}$/.test(line)) { out.push(h('hr', {})); continue; }
     if (/^\s*```/.test(line)) { if (code) code = null; else out.push(code = h('pre', {})); continue; }
     if (code) { code.append(`${line}\n`); continue; }
     const head = /^#{1,6}\s+(.*)/.exec(line), item = /^(\s*)([-*+]|\d+[.)])\s+(.*)/.exec(line);
@@ -196,6 +206,7 @@ export function focusRequest(name) {
   c.el.classList.remove('pisca'); void c.el.offsetWidth; c.el.classList.add('pisca');
   return true;
 }
+export const anyRequest = () => list.length > 0;
 export const hasRequest = name => list.some(p => p.by === name);
 
 export const showRequests = l => { list = l; draw(); };

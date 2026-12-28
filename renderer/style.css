@@ -494,3 +494,38 @@ dialog label { display: grid; gap: 4px; font-size: 13px; color: var(--fraco); }
 /* o modo já aparece logo abaixo, na caixa de mensagem */
 .pedido.fixo footer { position: absolute; top: 16px; right: 14px; } .pedido.fixo footer > :not(.no-terminal) { display: none; } .pedido.fixo header { padding-right: 180px; }
 #claude-tela { min-height: 70px; }
+
+/* conversa com o Claude: abas Chat e Detalhado */
+#visao { flex: none; display: flex; gap: 2px; padding: 5px 8px 0; background: var(--painel); }
+#visao button { padding: 5px 14px; border-radius: 0; color: var(--fraco); background: none; } #visao button:hover { color: var(--texto); }
+#visao [aria-selected=true] { background: var(--fundo-term); color: var(--texto); font-weight: 600; box-shadow: inset 0 2px 0 var(--mel); }
+#papo { position: absolute; inset: 0; z-index: 7; overflow: auto; padding: 14px 18px 16px; background: var(--fundo-term); outline-offset: -2px; font-size: 15px; line-height: 1.55; user-select: text; overflow-wrap: anywhere; }
+#papo[hidden], #papo [hidden] { display: none; }
+.papo-feed { display: flex; flex-direction: column; gap: 12px; } .papo-feed .nota { padding: 0; }
+.papo-voce { align-self: flex-end; max-width: 85%; padding: 8px 12px; background: #2c4a43; white-space: pre-wrap; }
+.papo-fala p, .papo-fala h4 { margin: 0 0 8px; } .papo-fala h4 { font-size: 16px; } .papo-fala > :last-child { margin-bottom: 0; }
+.papo-fala .item { display: flex; gap: 8px; margin-bottom: 5px; padding-left: calc(var(--n) * 16px); }
+.papo-fala code { font: 13.5px "Cascadia Mono", Consolas, monospace; background: #ffffff14; padding: 1px 5px; }
+.papo-fala pre { margin: 0 0 8px; padding: 9px 11px; background: #0a1311; white-space: pre-wrap; font: 13px/1.5 "Cascadia Mono", Consolas, monospace; }
+.papo-fala hr { width: 100%; border: 0; border-top: 1px solid var(--linha); margin: 4px 0 12px; }
+.tabela { overflow-x: auto; margin: 0 0 8px; } .tabela table { border-collapse: collapse; } .tabela th, .tabela td { padding: 5px 10px; text-align: left; vertical-align: top; border-bottom: 1px solid #8b988f55; }
+.papo-acoes > summary { cursor: pointer; width: fit-content; list-style: none; color: var(--fraco); font-size: 13.5px; } .papo-acoes > summary::-webkit-details-marker { display: none; }
+.papo-acoes > summary::after { content: '›'; display: inline-block; margin-left: 7px; } .papo-acoes[open] > summary::after { transform: rotate(90deg); } .papo-acoes > summary:hover { color: var(--texto); }
+.papo-acoes > div { display: grid; gap: 5px; margin-top: 7px; padding-left: 12px; border-left: 2px solid var(--linha); }
+.papo-nota { margin: 0; color: var(--fraco); font-size: 13.5px; }
+.papo-resposta { align-self: flex-end; max-width: 85%; padding: 8px 12px; background: #2c4a43; } .papo-resposta p { margin: 0; display: grid; } .papo-resposta p + p { margin-top: 7px; } .papo-resposta span { color: #b9cbc3; font-size: 13.5px; }
+.papo-tarefas { list-style: none; margin: 14px 0 0; padding: 12px 14px; display: grid; gap: 11px; border: 1px solid var(--linha); background: #14231f; }
+.papo-tarefas li { display: flex; gap: 11px; align-items: flex-start; color: var(--fraco); }
+.papo-tarefas i { flex: none; position: relative; width: 16px; height: 16px; margin-top: 4px; border: 2px dashed #6d857b; }
+.papo-tarefas .feita i { border: 0; background: #8cc26c; } .papo-tarefas .feita i::after { content: ''; position: absolute; left: 5px; top: 2px; width: 4px; height: 8px; border: solid #13211f; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.papo-tarefas .fazendo { color: var(--texto); font-weight: 600; } .papo-tarefas .fazendo i { border: 2px solid var(--mel); }
+.papo-tarefas .fazendo i::after { content: ''; position: absolute; inset: 3px; background: var(--mel); } .papo-tarefas .fazendo.viva i::after { animation: pisca-ponto .8s steps(2) infinite; }
+.papo-agora { display: flex; align-items: center; gap: 10px; margin-top: 14px; color: #c3d2cb; } .papo-agora i { flex: none; width: 10px; height: 10px; background: #8cc26c; }
+.papo-agora[data-estado=working] i, .papo-agora[data-estado=waiting] i { background: #dd7a56; animation: pisca-ponto .7s steps(2) infinite; } .papo-agora[data-estado=error] i { background: var(--erro); }
+.papo-agora[data-estado=waiting] .papo-acao { color: var(--mel); font-weight: 600; }
+.papo-acao { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .papo-tempo { flex: none; color: var(--fraco); font-variant-numeric: tabular-nums; }
+.papo-agora button { margin-left: auto; padding: 3px 11px; background: #ffffff12; font-size: 13px; } .papo-agora button:hover { background: #ffffff24; }
+.papo-equipe { display: grid; gap: 4px; justify-items: start; } .papo-equipe:not(:empty) { margin-top: 9px; } .papo-equipe button { display: flex; align-items: center; gap: 8px; max-width: 100%; padding: 3px 8px 3px 4px; color: #c3d2cb; text-align: left; }
+.papo-chama { margin: 14px 0 0; color: var(--mel); } .papo-chama button { background: var(--mel); color: #1b2b28; font-weight: 600; }
+.so-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@media (prefers-reduced-motion: reduce) { .papo-tarefas i::after, .papo-agora i { animation: none !important; } }

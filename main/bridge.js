@@ -11,9 +11,10 @@ const HTTP_EVENTS = ['UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'PostToolU
 // O que o Claude precisa saber sobre a casa onde está. Vai junto no começo de cada conversa.
 const ABOUT = `You are running inside zzz, the user's own desktop IDE built around Claude Code. It is not VS Code: do not suggest VS Code commands, extensions or shortcuts.
 How zzz works:
-- It looks like a desktop. Apps open as windows: Arquivos (files), Editor, Claude (this terminal plus a message box), Agentes, Terminal, Alterações (review, accept or undo your edits, with before/after), GitHub (commit, pull, push, clone), Buscar (search text inside files, Ctrl+Shift+F; Ctrl+P opens a file by name), Rodar (runs the project, with a live preview for browser games; one click sends its errors to you).
+- It looks like a desktop. Apps open as windows: Arquivos (files), Editor, Claude (you: a Chat tab, a Detalhado tab with this terminal, and a message box), Agentes, Terminal, Alterações (review, accept or undo your edits, with before/after), GitHub (commit, pull, push, clone), Buscar (search text inside files, Ctrl+Shift+F; Ctrl+P opens a file by name), Rodar (runs the project, with a live preview for browser games; one click sends its errors to you).
 - Each agent is a small Claude mascot in the scene. The user sees who is working, the current action, tokens and progress, and clicks a mascot to talk to it (sent to you as @agent-name).
 - Permission requests, AskUserQuestion questions and plans appear as speech bubbles with buttons, so AskUserQuestion is comfortable for the user here.
+- The user follows you in the Chat tab, which shows only your messages, a checklist and the current action with a timer. Tool calls and their output are folded away there. So for any request that takes more than one step, call tarefas before starting, with the whole plan in the user's language, and keep it true: avancar when a step ends, or send the list again when the plan changes. Finish it before your closing message. Use it instead of TodoWrite or TaskCreate. Between steps, tell the user in a sentence what worked and what comes next.
 - The user picks the permission mode from a menu by the message box.
 - When the user says the game or project failed to run, call saida_do_projeto to read what Rodar printed instead of asking them to paste it.
 - An <ide> block in a message tells what the user has open or selected. Call contexto for a fresh view, and abrir to show a file to the user.
@@ -25,6 +26,16 @@ How zzz works:
 const JOBS = ['lider', 'design', 'codigo', 'arte', 'animacao', 'modelo', 'mapa', 'interface', 'efeitos', 'som', 'historia', 'inimigos', 'servidor', 'dados', 'loja', 'teste', 'desempenho', 'seguranca', 'pesquisa', 'traducao', 'divulgacao', 'lancamento'];
 
 const TOOLS = [
+  {
+    name: 'tarefas',
+    description: 'The checklist the user follows in the zzz chat. Send itens with the whole list to create or replace it (3 to 12 short steps, exactly one "fazendo"), or only avancar: true to finish the current step and start the next.',
+    inputSchema: { type: 'object', properties: {
+      itens: { type: 'array', items: { type: 'object', properties: { texto: { type: 'string', description: 'At most seven words, starting with a verb, in the user\'s language' }, estado: { type: 'string', enum: ['pendente', 'fazendo', 'feita'] } }, required: ['texto', 'estado'] } },
+      avancar: { type: 'boolean' },
+    } },
+    annotations: { readOnlyHint: true },
+    _meta: { 'anthropic/alwaysLoad': true },
+  },
   {
     name: 'criar_agente',
     description: 'Create a project agent in zzz, with its mascot costume. The user approves it first.',
@@ -124,7 +135,7 @@ class Bridge {
     this.mcpFile = path.join(this.dir, `mcp-${process.pid}.json`);
     // Estas só leem o que está no zzz, abrem uma aba ou anotam o andamento da pipeline, por isso não pedem permissão.
     // Criar agente e salvar pipeline mexem no projeto, então pedem.
-    fs.writeFileSync(this.settingsFile, JSON.stringify({ hooks, statusLine, permissions: { allow: ['mcp__zzz__contexto', 'mcp__zzz__abrir', 'mcp__zzz__saida_do_projeto', 'mcp__zzz__ver_pipeline', 'mcp__zzz__comecar_pipeline', 'mcp__zzz__marcar_etapa'] } }, null, 1), { mode: 0o600 });
+    fs.writeFileSync(this.settingsFile, JSON.stringify({ hooks, statusLine, permissions: { allow: ['mcp__zzz__tarefas', 'mcp__zzz__contexto', 'mcp__zzz__abrir', 'mcp__zzz__saida_do_projeto', 'mcp__zzz__ver_pipeline', 'mcp__zzz__comecar_pipeline', 'mcp__zzz__marcar_etapa'] } }, null, 1), { mode: 0o600 });
     fs.writeFileSync(this.mcpFile, JSON.stringify({ mcpServers: { zzz: { type: 'http', url: `${url}/mcp`, headers: auth } } }, null, 1), { mode: 0o600 });
   }
 
@@ -187,6 +198,8 @@ class Bridge {
       case 'tools/call': {
         const { name, arguments: args = {} } = msg.params || {};
         try {
+          // Quem lê a lista é o rastreador, pelo aviso que chega antes de cada ação.
+          if (name === 'tarefas') return text('ok');
           if (name === 'contexto') return text(JSON.stringify(await this.getContext()));
           if (name === 'saida_do_projeto') return text(this.runOutput());
           if (name === 'abrir') { await this.openFile(String(args.path || ''), args.line); return text('ok'); }

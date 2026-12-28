@@ -11,7 +11,7 @@ let count = 0;
 const clock = at => new Date(at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 const MARK = { rodando: '', ok: '✓', erro: '!' };
 
-function entry(i, live) {
+export function entry(i, live) {
   if (i.k === 'acao') {
     const state = i.state === 'rodando' && !live ? 'parou' : i.state;
     const label = [h('i', { class: 'sinal' }, MARK[state] ?? '–'), h('span', {}, i.text)];

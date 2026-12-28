@@ -6,8 +6,10 @@ const EDIT_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit']);
 
 // Lê só o que foi acrescentado ao histórico desde a última leitura.
 class TranscriptTail {
-  constructor(file, keepFeed = false) {
+  constructor(file, keepFeed = false, main = false) {
     this.file = file;
+    this.isMain = main;
+    this.count = 0;
     this.feed = keepFeed ? [] : null;
     this.offset = 0;
     this.rest = Buffer.alloc(0);
@@ -35,7 +37,7 @@ class TranscriptTail {
   }
 
   line(line) {
-    if (!line.includes('"assistant"') && !(this.feed && line.includes('"user"'))) return;
+    if (!line.includes('"assistant"') && !(this.feed && (line.includes('"user"') || line.includes('"queued_command"')))) return;
     let j;
     try { j = JSON.parse(line); } catch { return; }
     if (this.feed) this.story(j);
@@ -53,19 +55,26 @@ class TranscriptTail {
 
   // O que aconteceu, na ordem, para o chat do agente.
   story(j) {
-    if (!['user', 'assistant'].includes(j.type) || !j.message || j.isMeta) return;
+    // Mensagem que você mandou com ele trabalhando: entra no histórico como anexo.
+    if (this.isMain && j.type === 'attachment' && j.attachment?.type === 'queued_command' && !j.attachment.isMeta && (j.attachment.commandMode || 'prompt') === 'prompt') j = { ...j, type: 'user', message: { content: j.attachment.prompt } };
+    if (!['user', 'assistant'].includes(j.type) || !j.message || j.isMeta || (this.isMain && j.isSidechain)) return;
     const at = Date.parse(j.timestamp) || Date.now(), c = j.message.content;
-    const add = (k, x) => { this.feed.push({ id: `${j.uuid || at}-${this.feed.length}`, at, k, ...x }); if (this.feed.length > 200) this.feed.shift(); };
+    const add = (k, x) => { this.feed.push({ id: `${j.uuid || at}-${++this.count}`, at, k, ...x }); if (this.feed.length > (this.isMain ? 400 : 200)) this.feed.shift(); };
+    if (this.isMain && j.isCompactSummary) return add('nota', { text: 'A conversa ficou longa, e o Claude resumiu o começo para continuar.' });
     const plain = v => (typeof v === 'string' ? v : Array.isArray(v) ? v.filter(b => b?.type === 'text').map(b => b.text).join('\n') : '');
     for (const b of typeof c === 'string' ? [{ type: 'text', text: c }] : Array.isArray(c) ? c : []) {
       if (b.type === 'text') {
         const text = String(b.text || '').replace(/<system-reminder>[\s\S]*?<\/system-reminder>/g, '').replace(/^\s*PROGRESSO:\s*\d+\s*\/\s*\d+\s*$/gim, '').trim();
-        if (text) add(j.type === 'user' ? 'pedido' : 'fala', { text: text.slice(0, 8000) });
+        if (this.isMain && j.type === 'user') { const said = typed(text); if (said) add(said.k, { text: said.text.slice(0, 8000) }); }
+        else if (this.isMain && text === 'No response requested.') continue;
+        else if (text) add(j.type === 'user' ? 'pedido' : 'fala', { text: text.slice(0, 8000) });
       } else if (b.type === 'tool_use') {
         const i = b.input || {};
+        if (this.isMain && LIST_TOOLS.test(b.name)) continue;
         add('acao', { use: b.id, state: 'rodando', text: describe(b.name, i), detail: String(i.command || i.pattern || i.query || i.url || i.prompt || '').slice(0, 2000), file: i.file_path || i.notebook_path || '' });
       } else if (b.type === 'tool_result') {
-        const a = this.feed.find(x => x.use === b.tool_use_id);
+        const a = this.feed.find(x => x.use === b.tool_use_id), said = j.toolUseResult?.answers;
+        if (this.isMain && said && typeof said === 'object') add('resposta', { pairs: Object.entries(said).map(([q, v]) => [String(q), Array.isArray(v) ? v.join(', ') : String(v)]) });
         if (a) { a.state = b.is_error ? 'erro' : 'ok'; if (a.detail || b.is_error) a.out = plain(b.content).trim().slice(0, 2000); }
       }
     }
@@ -80,6 +89,18 @@ class TranscriptTail {
     }
     return t;
   }
+}
+
+// A lista de tarefas aparece sozinha no chat, então mexer nela não conta como ação.
+const LIST_TOOLS = /^(TodoWrite|Task(Create|Update|List|Get)|mcp__zzz__tarefas)$/;
+
+// O que você escreveu, sem as marcas que o Claude Code põe em volta.
+function typed(text) {
+  if (/^\[Request interrupted/.test(text)) return { k: 'nota', text: 'Você parou o Claude aqui.' };
+  const name = /<command-name>\s*\/?([^<]+?)\s*<\/command-name>/.exec(text);
+  if (name) return { k: 'voce', text: `/${name[1].replace(/^zzz:/, '')} ${/<command-args>([\s\S]*?)<\/command-args>/.exec(text)?.[1] || ''}`.trim() };
+  if (!text || /^(<(local-command|bash-|task-notification|user-memory)|Caveat:)/.test(text)) return null;
+  return { k: 'voce', text };
 }
 
 function newRun(id, type) {
@@ -99,7 +120,7 @@ function describe(tool, input = {}) {
     case 'WebSearch': return 'Pesquisando na web';
     case 'WebFetch': return 'Lendo uma página';
     case 'Agent': case 'Task': return `Chamando ${input.subagent_type || 'um agente'}`;
-    case 'TodoWrite': case 'TaskCreate': case 'TaskUpdate': case 'TaskList': return 'Organizando as tarefas';
+    case 'TodoWrite': case 'TaskCreate': case 'TaskUpdate': case 'TaskList': case 'mcp__zzz__tarefas': return 'Organizando as tarefas';
     case 'AskUserQuestion': return 'Fazendo uma pergunta';
     case 'ExitPlanMode': return 'Apresentando o plano';
     case 'mcp__zzz__salvar_pipeline': return 'Montando a pipeline';
@@ -145,7 +166,7 @@ class Tracker {
       this.main.tail = null;
       this.main.tasks.clear();
     }
-    if (ev.transcript_path && !this.main.tail) this.main.tail = new TranscriptTail(ev.transcript_path);
+    if (ev.transcript_path && !this.main.tail) this.main.tail = new TranscriptTail(ev.transcript_path, true, true);
     const wake = () => { run.status = 'working'; run.waiting = ''; run.endedAt = 0; };
 
     switch (ev.hook_event_name) {
@@ -155,10 +176,12 @@ class Tracker {
         break;
       case 'UserPromptSubmit':
         this.ready = true;
+        // Recado no meio do trabalho não recomeça a contagem do tempo.
+        if (run.status !== 'working') { run.startedAt = Date.now(); run.steps = 0; }
         wake();
-        run.startedAt = Date.now();
-        run.steps = 0;
         run.action = 'Pensando';
+        // Lista terminada pertence ao pedido anterior; a que ficou pela metade continua.
+        if ([...run.tasks.values()].every(t => t.state === 'completed')) run.tasks = new Map();
         break;
       case 'SubagentStart':
         wake();
@@ -217,14 +240,23 @@ class Tracker {
     const input = ev.tool_input || {};
     const after = ev.hook_event_name === 'PostToolUse';
     if (ev.tool_name === 'TodoWrite' && Array.isArray(input.todos)) {
-      run.tasks = new Map(input.todos.map((t, i) => [String(i), t.status]));
+      run.tasks = new Map(input.todos.map((t, i) => [String(i), { state: t.status, label: String(t.content || '') }]));
+    } else if (ev.tool_name === 'mcp__zzz__tarefas' && !after) {
+      const STATE = { pendente: 'pending', fazendo: 'in_progress', feita: 'completed' };
+      if (Array.isArray(input.itens) && input.itens.length) run.tasks = new Map(input.itens.slice(0, 40).map((t, i) => [String(i), { state: STATE[t?.estado] || 'pending', label: String(t?.texto || '').slice(0, 200) }]));
+      else if (input.avancar) {
+        const all = [...run.tasks.values()], now = all.find(t => t.state === 'in_progress');
+        if (now) now.state = 'completed';
+        const next = all.find(t => t.state === 'pending');
+        if (next) next.state = 'in_progress';
+      }
     } else if (ev.tool_name === 'TaskCreate' && after) {
       const r = ev.tool_response;
       const id = r?.task?.id ?? r?.id ?? r?.taskId ?? /#(\w+)/.exec(typeof r === 'string' ? r : JSON.stringify(r || ''))?.[1];
-      if (id != null) run.tasks.set(String(id), 'pending');
-    } else if (ev.tool_name === 'TaskUpdate' && after && input.taskId != null && input.status) {
+      if (id != null) run.tasks.set(String(id), { state: 'pending', label: String(input.subject || '') });
+    } else if (ev.tool_name === 'TaskUpdate' && after && input.taskId != null) {
       if (input.status === 'deleted') run.tasks.delete(String(input.taskId));
-      else run.tasks.set(String(input.taskId), input.status);
+      else { const t = run.tasks.get(String(input.taskId)) || { state: 'pending', label: '' }; run.tasks.set(String(input.taskId), { state: input.status || t.state, label: input.subject || t.label }); }
     }
   }
 
@@ -265,9 +297,12 @@ class Tracker {
     return [...this.runs.values()].filter(r => r.type === type).map(r => ({ id: r.id, status: r.status, startedAt: r.startedAt, items: r.tail?.feed || [] }));
   }
 
+  // A conversa principal, para a aba Chat.
+  talk() { return { items: this.main.tail?.feed || [], tasks: [...this.main.tasks.values()].filter(t => t.label) }; }
+
   snapshot() {
     const view = r => {
-      const states = [...r.tasks.values()];
+      const states = [...r.tasks.values()].map(t => t.state);
       const progress = states.length
         ? { done: states.filter(s => s === 'completed').length, total: states.length }
         : (r.tail?.progress || null);

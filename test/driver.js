@@ -42,6 +42,13 @@ function mockApi(project, log) {
         : results === 1 ? [{ text: 'PROGRESSO: 2/3' }, { tool: 'Read', input: { file_path: file } }] : [{ text: 'PROGRESSO: 3/3\nArte pronta.' }];
     } else if (tools.includes('Agent') && all.includes('PEDIDO_TESTE') && results === 0) out = [{ tool: 'Agent', input: { subagent_type: 'artista', description: 'Fazer arte', prompt: 'Faça a arte' } }];
     else if (all.includes('EDITAR_TESTE') && results < 2) out = [results ? { tool: 'Write', input: { file_path: path.join(project, 'src', 'arte.lua'), content: '-- arte do Claude\n' } } : { tool: 'Read', input: { file_path: path.join(project, 'src', 'arte.lua') } }];
+    else if (all.includes('TAREFAS_TESTE') && results < 5) {
+      await sleep(1100);
+      out = [[{ text: 'Vou melhorar a **cidade** em três passos.' }, { tool: 'mcp__zzz__tarefas', input: { itens: [{ texto: 'Ler a arte atual', estado: 'fazendo' }, { texto: 'Melhorar prédios e animações', estado: 'pendente' }, { texto: 'Rodar todos os testes', estado: 'pendente' }] } }],
+        [{ tool: 'Read', input: { file_path: path.join(project, 'src', 'arte.lua') } }], [{ tool: 'Read', input: { file_path: path.join(project, 'src', 'jogador.lua') } }],
+        [{ text: 'A arte está lida. Agora começo a parte visual: prédios e gente na rua.' }, { tool: 'mcp__zzz__tarefas', input: { avancar: true } }],
+        [{ tool: 'Bash', input: { command: 'sleep 5', description: 'Desenhando os prédios' } }]][results];
+    } else if (all.includes('TAREFAS_TESTE')) out = [{ text: 'Prontinho.\n\n| Parte | Estado |\n|---|---|\n| Prédios | `feitos` |' }];
     else if (all.includes('LADO_AGE')) out = all.includes('switched off for side') ? [{ text: 'Isso só dá para fazer na **conversa principal**.' }] : [{ tool: 'Write', input: { file_path: path.join(project, 'invadiu.txt'), content: 'x' } }];
     else if (all.includes('LADO_TESTE')) { await sleep(700); out = [{ text: 'A gravidade fica em `src/jogador.lua`.' }]; }
     else if (all.includes('DEMORA_TESTE')) { await sleep(6000); out = [{ text: 'Terminei o trabalho longo.' }]; }

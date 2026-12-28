@@ -266,3 +266,22 @@ test('pastas gerais são reconhecidas, projetos dentro delas não', () => {
   for (const d of ['c:\\users\\ana\\', 'C:\\', 'C:\\Users', 'C:/Users/Ana/OneDrive', 'C:/Users/Ana/OneDrive/Área de Trabalho']) assert.equal(isBroad(d, p), true, d);
   for (const d of ['C:\\Users\\Ana\\OneDrive\\Área de Trabalho\\jogo', 'D:\\', 'C:\\jogos', 'C:\\Users\\Ana2']) assert.equal(isBroad(d, p), false, d);
 });
+
+test('a lista de tarefas e o tempo acompanham o pedido', () => {
+  const { Tracker } = require('../main/tracker');
+  const t = new Tracker(), ev = (hook_event_name, x = {}) => t.handle({ hook_event_name, ...x });
+  const list = input => ev('PreToolUse', { tool_name: 'mcp__zzz__tarefas', tool_input: input });
+  ev('UserPromptSubmit');
+  t.main.startedAt -= 60000; const began = t.main.startedAt;
+  list({ itens: [{ texto: 'Ler', estado: 'fazendo' }, { texto: 'Testar', estado: 'pendente' }] });
+  list({ avancar: true });
+  assert.deepEqual(t.talk().tasks.map(x => x.state), ['completed', 'in_progress']);
+  ev('UserPromptSubmit');
+  assert.equal(t.main.startedAt, began);
+  assert.equal(t.talk().tasks.length, 2);
+  list({ avancar: true });
+  assert.deepEqual(t.snapshot().main.progress, { done: 2, total: 2 });
+  ev('Stop'); ev('UserPromptSubmit');
+  assert.equal(t.talk().tasks.length, 0);
+  assert.ok(t.main.startedAt > began);
+});

@@ -337,6 +337,7 @@ handle('agents:create', a => {
 handle('agents:sprite', (name, sprite) => { config.sprites[name] = sprite; saveConfig(); });
 
 handle('agents:chat', name => tracker.chat(name));
+handle('claude:chat', () => tracker.talk());
 handle('perm:list', () => permissions.list());
 handle('perm:answer', (id, choice, reason) => {
   const item = permissions.answer(id, choice, reason);

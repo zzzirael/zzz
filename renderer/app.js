@@ -9,6 +9,7 @@ import { openSearch, focusSearch, resetSearch } from './buscar.js';
 import { loadPipeline, resetPipeline } from './pipeline.js';
 import { openSide, resetSide } from './lado.js';
 import './pedidos.js';
+import { resetTalk } from './papo.js';
 import { modeButton } from './modos.js';
 import { resetChats } from './chats.js';
 import { fileFlash } from './vila.js';
@@ -173,7 +174,7 @@ async function enter(p) {
   $('#inicio').hidden = true;
   $('#projeto').replaceChildren(h('span', { svg: drawLogo(28) }), h('strong', {}, p.name), h('i', { class: 'seta-baixo' }));
   expanded.clear(); touched.clear(); selected = null;
-  closeAll(); resetTerms(); resetChats(); resetRun(); resetSearch(); resetPipeline(); resetSide();
+  closeAll(); resetTerms(); resetChats(); resetRun(); resetSearch(); resetPipeline(); resetSide(); resetTalk();
   await Promise.all([loadRun(), drawTree(), loadAgents(), drawChanges(), refreshGit()]);
   loadLayout(p.root);
   loadPipeline();

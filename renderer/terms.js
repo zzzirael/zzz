@@ -44,10 +44,17 @@ export function showTerm(id) {
     for (const o of shells()) o.el.hidden = o.id !== id;
   } else t.el.hidden = false;
   openApp(t.kind === 'claude' ? 'claude' : 'terminal');
-  t.fit.fit(); t.x.focus();
+  t.fit.fit();
+  // Na aba Chat a tela preta fica por baixo; o teclado vai para o campo de mensagem.
+  if (id === 'claude' && $('#claude-tela').dataset.visao !== 'detalhe') $('#mensagem').focus(); else t.x.focus();
   draw();
 }
-export const focusClaude = () => showTerm('claude');
+export const focusClaude = () => { dispatchEvent(new Event('ver-detalhe')); showTerm('claude'); };
+// O que a tela do Claude Code está mostrando, para a aba Chat saber quando ela é necessária.
+export function claudeScreen() {
+  const t = terms.get('claude');
+  return t ? { over: !!t.over, picking: !!t.picking, step, input: inputBox() !== null } : null;
+}
 const shells = () => [...terms.values()].filter(t => !['claude', 'rodar'].includes(t.kind));
 export const ensureClaude = () => { if (!terms.has('claude')) return startClaude('new'); };
 export const claudeStarted = () => terms.has('claude');
@@ -107,27 +114,27 @@ const watchMode = () => { clearTimeout(modeTimer); modeTimer = setTimeout(() => 
 
 export async function setMode(goal) {
   const start = readMode();
-  if (!start) { showTerm('claude'); throw new Error('O Claude está com uma pergunta aberta no terminal. Responda lá e troque de novo.'); }
+  if (!start) { focusClaude(); throw new Error('O Claude está com uma pergunta aberta no terminal. Responda lá e troque de novo.'); }
   let at = start;
   while (at !== goal) {
     send('term:write', 'claude', '\x1b[Z');
     let next = at;
     for (let i = 0; i < 40 && (next === at || !next); i++) { await pause(50); next = readMode(); }
-    if (!next) { showTerm('claude'); throw new Error('O Claude abriu uma pergunta no terminal. Responda lá para terminar a troca.'); }
+    if (!next) { focusClaude(); throw new Error('O Claude abriu uma pergunta no terminal. Responda lá para terminar a troca.'); }
     if (next === at || next === start) throw new Error('Esse modo não está disponível nesta conversa.');
     at = next;
   }
 }
 
 export async function sendToClaude(agent, text) {
-  const blocked = () => { showTerm('claude'); return new Error(step || 'O Claude está com uma pergunta aberta no terminal. Responda lá e envie de novo.'); };
+  const blocked = () => { focusClaude(); return new Error(step || 'O Claude está com uma pergunta aberta no terminal. Responda lá e envie de novo.'); };
   if (terms.get('claude')?.running && inputBox() === null) { await pause(300); if (inputBox() === null) throw blocked(); }
   const clean = await call('claude:paste', agent, text);
   const tail = clean.replace(/\s/g, '').slice(-12);
   for (let i = 0; i < 30; i++) {
     await pause(60);
     const box = inputBox();
-    if (box !== null && (box.includes(tail) || /\[Pastedtext/i.test(box))) { terms.get('claude').x.scrollToBottom(); return call('claude:enter'); }
+    if (box !== null && (box.includes(tail) || /\[Pastedtext/i.test(box))) { terms.get('claude').x.scrollToBottom(); const done = await call('claude:enter'); dispatchEvent(new CustomEvent('enviada', { detail: clean })); return done; }
   }
   throw blocked();
 }
@@ -162,12 +169,14 @@ export async function startClaude(how = 'new', manual = false, bypass = false) {
   const t = terms.get('claude') || make('claude', 'Claude', 'claude');
   t.el.querySelector('.fim')?.remove();
   t.x.reset(); tellMode(null);
+  t.over = false; t.picking = how === 'resume';
   showTerm('claude');
   try {
     const r = await call('term:start', { id: 'claude', kind: 'claude', mode: how, bypass, cols: t.x.cols, rows: t.x.rows });
+    if (r.missing) t.over = true;
     if (r.missing) t.x.write('O comando "claude" não foi encontrado neste PC.\r\nInstale com:  winget install Anthropic.ClaudeCode\r\nDepois clique em Nova.');
     else t.running = true;
-  } catch (e) { toast(e.message, 'erro'); }
+  } catch (e) { t.over = true; toast(e.message, 'erro'); }
 }
 
 export async function openShell() {
@@ -221,6 +230,7 @@ on('term:exit', (id, code) => {
   t.running = false;
   waits.get(id)?.(code); waits.delete(id);
   if (t.kind === 'claude') {
+    t.over = true;
     tellMode(null);
     t.el.append(h('div', { class: 'fim' }, h('p', {}, 'A conversa foi encerrada.'), h('button', { class: 'forte', onclick: () => startClaude('continue') }, 'Continuar de onde parou'), h('button', { onclick: () => startClaude('new') }, 'Nova conversa')));
   } else t.x.write(`\r\n\x1b[90m${code ? `Terminou com erro (${code}).` : 'Pronto.'}\x1b[0m\r\n`);

@@ -100,7 +100,7 @@ async function part(name) {
       await click('.pedido .permitir');
       await until(async () => /Lendo arte\.lua/.test(await feed()), 'ação seguinte', 6000); await shot('chat-vivo');
       await until(async () => /Arte pronta/.test(await feed()), 'resposta', 8000);
-      check('acompanha até a resposta', await js("document.querySelectorAll('.acao.ok').length") === 2 && !/PROGRESSO/.test(await feed()), await feed());
+      check('acompanha até a resposta', await js("document.querySelectorAll('.chat .acao.ok').length") === 2 && !/PROGRESSO/.test(await feed()), await feed());
       await click('#icones [data-app=agentes]'); await sleep(300); await click('#todos-chats'); await sleep(500);
       check('todos lado a lado sem se cobrir', await js("(r=>r.length===2&&r[0].right<=r[1].left)([...document.querySelectorAll('.janela:not([hidden])')].filter(w=>w.querySelector('.chat')).map(w=>w.getBoundingClientRect()).sort((a,b)=>a.x-b.x))"));
       await shot('chats-todos');
