@@ -33,7 +33,7 @@ function mockApi(project, log) {
     const sub = system.includes('MARCA_ARTISTA');
     const results = (body.messages || []).flatMap(m => (Array.isArray(m.content) ? m.content : [])).filter(b => b.type === 'tool_result').length;
     const tools = (body.tools || []).map(t => t.name);
-    log.push({ sub, results, tools, all, system });
+    log.push({ sub, results, tools, all, system, body });
     let out;
     if (sub) {
       await sleep(900);
@@ -42,8 +42,15 @@ function mockApi(project, log) {
         : results === 1 ? [{ text: 'PROGRESSO: 2/3' }, { tool: 'Read', input: { file_path: file } }] : [{ text: 'PROGRESSO: 3/3\nArte pronta.' }];
     } else if (tools.includes('Agent') && all.includes('PEDIDO_TESTE') && results === 0) out = [{ tool: 'Agent', input: { subagent_type: 'artista', description: 'Fazer arte', prompt: 'Faça a arte' } }];
     else if (all.includes('EDITAR_TESTE') && results < 2) out = [results ? { tool: 'Write', input: { file_path: path.join(project, 'src', 'arte.lua'), content: '-- arte do Claude\n' } } : { tool: 'Read', input: { file_path: path.join(project, 'src', 'arte.lua') } }];
+    else if (all.includes('LADO_AGE')) out = all.includes('switched off for side') ? [{ text: 'Isso só dá para fazer na **conversa principal**.' }] : [{ tool: 'Write', input: { file_path: path.join(project, 'invadiu.txt'), content: 'x' } }];
+    else if (all.includes('LADO_TESTE')) { await sleep(700); out = [{ text: 'A gravidade fica em `src/jogador.lua`.' }]; }
+    else if (all.includes('DEMORA_TESTE')) { await sleep(6000); out = [{ text: 'Terminei o trabalho longo.' }]; }
+    else if (all.includes('ESTEIRA_TESTE')) out = [{ tool: 'mcp__zzz__salvar_pipeline', input: { nome: 'Jogo', etapas: [{ nome: 'Conferir arte', faz: 'Confere o tamanho das imagens', agente: 'artista', comando: 'node arte.js' }, { nome: 'Testar', faz: 'Roda os testes do jogo', comando: 'node testes.js' }, { nome: 'Montar', faz: 'Junta tudo numa versão', comando: 'node monta.js', depois_de: ['Conferir arte', 'Testar'] }] } },
+      { tool: 'mcp__zzz__comecar_pipeline', input: { motivo: 'Pulo mais alto' } }, { tool: 'mcp__zzz__marcar_etapa', input: { etapa: 'Conferir arte', estado: 'rodando' } }, { tool: 'mcp__zzz__marcar_etapa', input: { etapa: 'conferir arte', estado: 'ok', saida: '12 imagens certas' } },
+      { tool: 'mcp__zzz__marcar_etapa', input: { etapa: 'Testar', estado: 'rodando' } }, { tool: 'mcp__zzz__marcar_etapa', input: { etapa: 'Testar', estado: 'quebrou', saida: 'ERRO: o herói atravessa o chão\n  em testes.js:12' } }].slice(results, results + 1).concat(results > 5 ? [{ text: 'O teste do chão quebrou. Quer que eu conserte?' }] : []);
     else if (all.includes('SAIDA_TESTE') && results === 0) out = [{ tool: 'mcp__zzz__saida_do_projeto', input: {} }];
     else if (all.includes('CRIAR_TESTE') && results === 0) out = [{ tool: 'mcp__zzz__criar_agente', input: { nome: 'Músico', faz: 'Compõe a trilha do jogo', instrucoes: 'Use só instrumentos de 8 bits.', profissao: 'som' } }];
+    else if (all.includes('PERGUNTA_UMA') && results === 0) out = [{ tool: 'AskUserQuestion', input: { questions: [{ question: 'Qual cor do herói?', header: 'Cor', multiSelect: false, options: [{ label: 'Azul', description: 'Fria' }, { label: 'Vermelho', description: 'Quente' }] }] } }];
     else if (all.includes('PERGUNTA_TESTE') && results === 0) out = [{ tool: 'AskUserQuestion', input: { questions: [
       { question: 'Qual estilo de arte?', header: 'Arte', multiSelect: false, options: [{ label: 'Pixel art', description: 'Leve e combina com o resto' }, { label: 'Desenho à mão', description: 'Mais detalhado e mais demorado' }] },
       { question: 'Quais fases entram agora?', header: 'Fases', multiSelect: true, options: [{ label: 'Floresta', description: 'A primeira do jogo' }, { label: 'Caverna', description: 'Mais escura' }, { label: 'Castelo', description: 'Tem o chefe' }] }] } }];
@@ -143,7 +150,7 @@ async function launch({ empty = false, novo = false, de = null, larga = false, p
     if (keep) return dir;
     try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch {}
   };
-  return launch.last = { dir, gh, port, js, cdp, shot, until, close, project, log, errors, output: () => output, sleep };
+  return launch.last = { dir, gh, port, env, js, cdp, shot, until, close, project, log, errors, output: () => output, sleep };
 }
 
 module.exports = { launch, sleep };

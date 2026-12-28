@@ -26,6 +26,11 @@ function make(id, title, kind) {
     if (kind === 'claude' && e.key === 'Enter' && e.shiftKey) { e.preventDefault(); send('term:write', id, '\x1b\r'); return false; }
     return true;
   });
+  // A barra aparece sempre que há o que rolar; subindo, um botão traz de volta para o fim.
+  const end = h('button', { type: 'button', class: 'ao-fim', hidden: true, onclick: () => { x.scrollToBottom(); x.focus(); } }, 'Ir para o fim');
+  el.append(end);
+  const bar = () => { const b = x.buffer.active; el.classList.toggle('rola', b.baseY > 0); end.hidden = b.viewportY >= b.baseY; };
+  x.onScroll(bar); x.onWriteParsed(bar); x.onRender(bar);
   const t = { id, title, kind, el, x, fit, running: false };
   terms.set(id, t);
   return t;
@@ -122,7 +127,7 @@ export async function sendToClaude(agent, text) {
   for (let i = 0; i < 30; i++) {
     await pause(60);
     const box = inputBox();
-    if (box !== null && (box.includes(tail) || /\[Pastedtext/i.test(box))) return call('claude:enter');
+    if (box !== null && (box.includes(tail) || /\[Pastedtext/i.test(box))) { terms.get('claude').x.scrollToBottom(); return call('claude:enter'); }
   }
   throw blocked();
 }
@@ -133,7 +138,8 @@ function draw() {
   h('button', { class: 'mais', title: 'Abrir outro terminal', onclick: () => openShell() }, '+ Terminal'));
   $('#claude-acoes').replaceChildren(
     h('button', { title: 'Começar uma conversa do zero', onclick: () => startClaude('new', true) }, 'Nova'),
-    h('button', { title: 'Escolher uma conversa antiga', onclick: () => startClaude('resume', true) }, 'Anteriores'));
+    h('button', { title: 'Escolher uma conversa antiga', onclick: () => startClaude('resume', true) }, 'Anteriores'),
+    h('button', { title: 'Perguntar algo ao lado, sem parar o Claude (/btw)', onclick: () => dispatchEvent(new Event('pergunta-rapida')) }, 'Pergunta rápida'));
 }
 
 function closeTerm(id) {

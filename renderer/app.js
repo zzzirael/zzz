@@ -7,6 +7,7 @@ import { refreshGit, clone, loadAccount, onAccount } from './gitpane.js';
 import { loadRun, resetRun } from './rodar.js';
 import { openSearch, focusSearch, resetSearch } from './buscar.js';
 import { loadPipeline, resetPipeline } from './pipeline.js';
+import { openSide, resetSide } from './lado.js';
 import './pedidos.js';
 import { modeButton } from './modos.js';
 import { resetChats } from './chats.js';
@@ -118,6 +119,8 @@ $('#conversa').onsubmit = async e => {
   e.preventDefault();
   const text = msg.value;
   if (!text.trim()) return;
+  const btw = /^\s*\/btw(?:\s+([\s\S]*))?$/i.exec(text);
+  if (btw) { msg.value = ''; return openSide(btw[1] || ''); }
   // O Claude lê do disco, então o que você editou precisa estar salvo.
   if (!(await saveAll())) return;
   try { msg.value = ''; await talk(text); } catch (x) { msg.value = msg.value || text; toast(x.message, 'erro'); }
@@ -170,7 +173,7 @@ async function enter(p) {
   $('#inicio').hidden = true;
   $('#projeto').replaceChildren(h('span', { svg: drawLogo(28) }), h('strong', {}, p.name), h('i', { class: 'seta-baixo' }));
   expanded.clear(); touched.clear(); selected = null;
-  closeAll(); resetTerms(); resetChats(); resetRun(); resetSearch(); resetPipeline();
+  closeAll(); resetTerms(); resetChats(); resetRun(); resetSearch(); resetPipeline(); resetSide();
   await Promise.all([loadRun(), drawTree(), loadAgents(), drawChanges(), refreshGit()]);
   loadLayout(p.root);
   loadPipeline();
@@ -208,7 +211,7 @@ on('fs:changed', paths => {
   treeTimer = setTimeout(() => {
     if (paths.some(p => p !== '.git')) { drawTree(); drawChanges(); }
     if (paths.some(p => /[\\/]\.claude[\\/]agents/i.test(p))) loadAgents();
-    if (paths.some(p => /[\\/]\.github([\\/]|$)/i.test(p))) loadPipeline();
+    if (paths.some(p => /[\\/]\.(github|zzz)([\\/]|$)/i.test(p))) loadPipeline();
     refreshGit();
   }, 250);
 });

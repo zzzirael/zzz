@@ -204,6 +204,38 @@ test('desenha a pipeline a partir do arquivo', () => {
   assert.deepEqual([j.state, j.steps], ['rodando', [{ name: 'Testar', state: 'rodando' }]]);
 });
 
+test('pipeline interna guarda etapas, resultado e histórico', () => {
+  const { Esteiras } = require('../main/esteiras');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'zzz-est-')), base = path.join(dir, 'dados'), root = path.join(dir, 'jogo');
+  fs.mkdirSync(root);
+  const seen = [], e = new Esteiras(base, f => seen.push(f));
+  e.open(root);
+  assert.throws(() => e.start(), /salvar_pipeline/);
+  assert.throws(() => e.save({ nome: 'x', etapas: [{ nome: 'A', faz: 'a', depois_de: ['B'] }, { nome: 'B', faz: 'b', depois_de: ['A'] }] }), /círculo/);
+  assert.throws(() => e.save({ nome: 'x', etapas: [{ nome: 'A', faz: 'a', depois_de: ['Z'] }] }), /não existe/);
+  assert.throws(() => e.save({ nome: '../..', etapas: [{ nome: 'A', faz: 'a' }] }), /nome/);
+  const s = e.save({ nome: '../Versão do jogo', etapas: [{ nome: 'Montar', comando: 'm', depois_de: ['testar'] }, { nome: 'Testar', comando: 't' }, { nome: 'Arte', faz: 'olha' }] });
+  assert.equal(s.file, '.zzz/pipelines/versao-do-jogo.json');
+  assert.ok(fs.existsSync(path.join(root, s.file)));
+  assert.deepEqual(e.view().pipelines[0].jobs.map(j => j.level), [1, 0, 0]);
+  assert.deepEqual(e.start('', 'primeira').map(x => x.nome), ['Testar', 'Arte', 'Montar']);
+  e.mark('', 'Testar', 'rodando'); assert.equal(e.view().runs[0].state, 'rodando');
+  e.mark('', 'Testar', 'quebrou', '\x1b[31mfalhou\x1b[0m'); e.mark('', 'Arte', 'ok');
+  let jobs = e.jobs(e.view().runs[0].id);
+  assert.deepEqual(jobs.map(j => j.state), ['pulou', 'quebrou', 'ok']); assert.equal(jobs[1].output, 'falhou');
+  assert.equal(e.view().runs[0].state, 'quebrou');
+  assert.throws(() => e.mark('', 'Outra', 'ok'), /As etapas são/); assert.throws(() => e.mark('', 'Arte', 'talvez'), /estado/);
+  e.start(); e.mark('', 'Testar', 'rodando');
+  const again = new Esteiras(base); again.open(root); // o zzz fechou no meio
+  assert.deepEqual(again.view().runs.map(r => r.state), ['cancelou', 'quebrou']);
+  again.mark('', 'Testar', 'ok'); again.mark('', 'Montar', 'ok'); again.mark('', 'Arte', 'ok');
+  assert.equal(again.view().runs[0].state, 'ok');
+  fs.writeFileSync(path.join(root, '.zzz/pipelines/ruim.json'), '{');
+  assert.match(again.view().pipelines.find(p => p.file.includes('ruim')).error, /JSON/);
+  assert.equal(seen[0], s.file);
+  fs.rmSync(dir, { recursive: true });
+});
+
 test('entende endereços do GitHub', () => {
   for (const u of ['https://github.com/a/b.git', 'https://github.com/a/b', 'git@github.com:a/b.git', 'ssh://git@github.com/a/b.git']) assert.equal(parseRemote(u).full, 'a/b');
   for (const u of ['https://github.com.evil.com/a/b', 'https://gitlab.com/a/b', '', 'C:/x/y']) assert.equal(parseRemote(u), null);

@@ -56,7 +56,7 @@ async function part(name) {
       await js("(async()=>{const m=await import('zzz://app/renderer/pedidos.js');m.showRequests([{id:901,agent:'x',by:'artista',tool:'Bash',input:{command:'npm install three && node scripts/gerar-sprites.js --todos',description:'Lista arquivos'},option:'Sempre permitir nesta conversa: Bash(npm install *)'},{id:902,agent:'x',by:'artista',tool:'Read',input:{},file:'a'},{id:903,agent:'y',by:'trilha',tool:'Write',input:{},file:'C:/Users/outro/som.wav',outside:true,exists:false,option:''}])})()");
       await js("[...document.querySelectorAll('.janela:not([hidden]) [title=Minimizar], .janela:not([hidden]) [aria-label=Minimizar]')].forEach(b=>b.click())"); await sleep(500);
       check('mostra o comando real, não a descrição', await js("(t=>t.includes('npm install three')&&!t.includes('Lista arquivos'))(document.querySelector('#pedidos').innerText)"));
-      check('dois balões não se cobrem', await js("(([a,b])=>a.right<=b.left||b.right<=a.left)([...document.querySelectorAll('.pedido')].map(e=>e.getBoundingClientRect()))"));
+      check('dois balões não se cobrem', await js("(([a,b])=>a.right<=b.left||b.right<=a.left)([...document.querySelectorAll('#pedidos .pedido')].map(e=>e.getBoundingClientRect()))"));
       await shot('balao-dois');
     }
     if (name === 'terminal') {

@@ -16,6 +16,8 @@ const { search } = require('./search');
 const { detect, strip, localUrl, serveSite } = require('./runner');
 const { GitHub, parseRemote } = require('./github');
 const { readPipelines, runView, jobView } = require('./pipeline');
+const { Esteiras, writeCommands } = require('./esteiras');
+const { Side } = require('./lado');
 const { Watcher, Notifier } = require('./notifier');
 const { readLimits, current } = require('./limits');
 
@@ -61,6 +63,9 @@ function callUser(s) {
   win.flashFrame(true);
 }
 
+let esteiras, commands;
+// Conversa parada com etapa aberta: a esteira não pode ficar "rodando" para sempre.
+const idle = () => { const s = tracker.snapshot(); return ![s.main, ...s.runs].some(r => ['working', 'waiting'].includes(r.status)); };
 const permissions = new Permissions(() => send('permissions', permissions.list()));
 
 function permission(ev) {
@@ -124,6 +129,7 @@ function onEvent(ev) {
     }
   }
   tracker.handle(ev);
+  if (['Stop', 'StopFailure', 'SessionEnd', 'SubagentStop'].includes(ev.hook_event_name) && idle()) esteiras?.halt();
 }
 
 // ---------- projeto ----------
@@ -135,6 +141,8 @@ function openProject(dir) {
   Object.assign(run, { cmd: '', text: '', on: false, url: null, code: null });
   root = full;
   changes.open(root);
+  esteiras.open(root);
+  side.stop();
   lastContext.clear();
   editor = { file: null, tabs: [], dirty: [], problems: [] };
   tracker.reset();
@@ -307,7 +315,9 @@ function runOutput() {
 
 // ---------- limite do plano e avisos ----------
 handle('limits:get', () => current(limits));
+let sideModel = ''; // o modelo que a conversa está usando agora
 function onStatus(body) {
+  if (/^[\w.:/@[\]-]+$/.test(body?.model?.id || '')) sideModel = body.model.id;
   const next = readLimits(body, limits);
   if (!next) return;
   limits = next;
@@ -361,7 +371,10 @@ handle('term:start', ({ id, kind, mode, bypass, cols, rows }) => {
   if (kind === 'claude') {
     file = findClaude(env);
     if (!file) return { missing: 'claude' };
-    args = ['--settings', bridge.settingsFile, '--mcp-config', bridge.mcpFile];
+    // Em tela cheia o histórico fica só dentro do Claude Code; assim ele fica no terminal e dá para rolar com a barra.
+    env.CLAUDE_CODE_DISABLE_ALTERNATE_SCREEN = '1';
+    esteiras.halt();
+    args = ['--plugin-dir', commands, '--settings', bridge.settingsFile, '--mcp-config', bridge.mcpFile];
     if (mode === 'continue') args.push('--continue');
     if (mode === 'resume') args.push('--resume');
     // 'same' reabre a conversa atual; sem nada dito ainda, começa outra.
@@ -378,7 +391,7 @@ handle('term:start', ({ id, kind, mode, bypass, cols, rows }) => {
   t.onExit(({ exitCode }) => {
     if (terms.get(id) !== t) return;
     terms.delete(id);
-    if (kind === 'claude') { permissions.drop(); tracker.reset(); }
+    if (kind === 'claude') { permissions.drop(); tracker.reset(); esteiras.halt(); }
     send('term:exit', id, exitCode);
   });
   return { started: true };
@@ -387,7 +400,7 @@ ipcMain.on('term:write', (e, id, data) => {
   const t = terms.get(id);
   if (!t || typeof data !== 'string') return;
   if (id === 'claude') {
-    if (data === '\x1b' || data === '\x03') tracker.interrupted();
+    if (data === '\x1b' || data === '\x03') { if (!idle()) { tracker.interrupted(); esteiras.halt(); } else tracker.interrupted(); }
     // Com o pedido no balão, o terminal não está perguntando nada.
     else if (!permissions.items.size && tracker.waiting() && /^[\r1-9yn]$/.test(data)) tracker.answered();
   }
@@ -405,10 +418,24 @@ function canSend() {
 }
 handle('claude:paste', (agent, text) => {
   canSend();
+  // Comando de plugin leva o nome do plugin na frente; aqui o nome curto basta.
+  if (!agent) text = String(text).replace(/^\s*\/pipeline(?=\s|$)/i, '/zzz:pipeline');
   const clean = `${agent ? `@agent-${agent} ` : ''}${String(text).replace(/\r\n?/g, '\n').replace(/[\x00-\x08\x0b-\x1f\x7f]/g, '').trim()}`;
   terms.get('claude').write(`\x1b[200~${clean}\x1b[201~`);
   return clean;
 });
+const side = new Side(m => send('lado', m));
+handle('lado:ask', q => {
+  if (!root) throw new Error('Abra um projeto primeiro.');
+  const env = cleanEnv(process.env), file = findClaude(env);
+  if (!file) throw new Error('O Claude Code não foi encontrado neste PC.');
+  // Tudo igual à conversa principal, para o Claude reaproveitar o que já leu em vez de cobrar de novo.
+  const args = ['--settings', bridge.sideFile, '--mcp-config', bridge.mcpFile, '--plugin-dir', commands];
+  if (sideModel) args.push('--model', sideModel);
+  if (tracker.sessionId && tracker.main.tail?.usage.size) args.push('--resume', tracker.sessionId, '--fork-session');
+  side.ask(q || {}, { file, args, cwd: root, env });
+});
+handle('lado:stop', () => side.stop());
 handle('claude:enter', () => { canSend(); terms.get('claude').write('\r'); });
 // ---------- editor -> Claude ----------
 ipcMain.on('editor:state', (e, s) => { if (s && typeof s === 'object') editor = s; });
@@ -527,20 +554,33 @@ handle('gh:publish', async a => {
   await git('remote', 'add', 'origin', r.clone);
   return r;
 });
-// Pipeline: só consulta. Nenhuma destas chamadas cria, muda ou manda rodar nada.
+// O que o Claude pode fazer com as pipelines internas. O zzz anota; quem executa é o Claude.
+function pipelineTool(name, a) {
+  if (!root) throw new Error('No project is open.');
+  if (name === 'ver_pipeline') {
+    const v = esteiras.view();
+    if (!v.pipelines.length) return 'This project has no internal pipeline yet.';
+    return JSON.stringify(v.pipelines.map(p => { const last = v.runs.find(r => r.file === p.file); return { nome: p.name, arquivo: p.file, erro: p.error, etapas: p.jobs.map(j => ({ nome: j.name, faz: j.steps[0], comando: j.command || undefined, agente: j.agent || undefined, depois_de: j.needs })), ultima_vez: last && { quando: last.at, resultado: last.state, etapas: esteiras.jobs(last.id).map(j => ({ nome: j.name, estado: j.state, saida: j.state === 'quebrou' ? j.output?.slice(-3000) : undefined })) } }; }));
+  }
+  if (name === 'salvar_pipeline') { const s = esteiras.save(a); return `${s.isNew ? 'Created' : 'Updated'} "${s.nome}" in ${s.file}. The user already sees it in the Pipeline window. Nothing was run.`; }
+  if (name === 'comecar_pipeline') return `Recording. Run these stages in order, reporting each with marcar_etapa:\n${JSON.stringify(esteiras.start(a.pipeline, a.motivo))}`;
+  return esteiras.mark(a.pipeline, a.etapa, a.estado, a.saida);
+}
+// Pipeline: a tela só consulta. Nenhuma destas chamadas cria, muda ou manda rodar nada.
 const repoHere = async () => parseRemote((await git('config', '--get', 'remote.origin.url').catch(() => '')).trim());
 handle('pipeline:get', async () => {
-  const pipelines = readPipelines(root), out = { pipelines, runs: [], note: '' };
-  if (!pipelines.length) return out;
+  const mine = esteiras.view(), fromGithub = readPipelines(root), out = { pipelines: [...mine.pipelines, ...fromGithub], runs: mine.runs, note: '' };
+  if (!fromGithub.length) return out;
   const r = await repoHere();
   if (!r) return { ...out, note: 'Este projeto ainda não está no GitHub, então aqui aparece só o desenho.' };
   try {
     if (!(await github.auth())) return { ...out, note: 'Entre no GitHub para ver aqui se ela passou ou quebrou.' };
-    out.runs = ((await github.api(`/repos/${r.full}/actions/runs?per_page=50`)).workflow_runs || []).map(runView);
+    out.runs = mine.runs.concat(((await github.api(`/repos/${r.full}/actions/runs?per_page=50`)).workflow_runs || []).map(runView));
   } catch (e) { out.note = e.message; }
   return out;
 });
 handle('pipeline:jobs', async id => {
+  if (typeof id === 'string') return esteiras.jobs(id);
   const r = await repoHere();
   if (!r || !Number.isSafeInteger(id)) return [];
   return ((await github.api(`/repos/${r.full}/actions/runs/${id}/jobs?per_page=100`)).jobs || []).map(jobView);
@@ -569,6 +609,7 @@ async function main() {
     promptContext,
     runOutput,
     onStatus,
+    pipeline: pipelineTool,
     getContext: () => ({
       file: editor.file && rel(editor.file), line: editor.line, selection: editor.selection || null,
       tabs: (editor.tabs || []).map(rel), unsaved: (editor.dirty || []).map(rel), problems: editor.problems || [],
@@ -579,6 +620,8 @@ async function main() {
       send('open', full, line);
     },
   });
+  esteiras = new Esteiras(path.join(app.getPath('userData'), 'esteiras'), file => send('pipeline', file));
+  commands = writeCommands(path.join(app.getPath('userData'), 'comandos'));
   await bridge.start();
   setInterval(() => tracker.poll(), 800);
 
@@ -621,4 +664,4 @@ handle('project:current', () => (root ? { root, name: path.basename(root) } : nu
 
 app.whenReady().then(main).catch(e => { dialog.showErrorBox('O zzz não conseguiu abrir', String(e.stack || e)); app.quit(); });
 app.on('window-all-closed', () => app.quit());
-app.on('will-quit', () => { for (const id of [...terms.keys()]) killTerm(id); stopSite(); github.cancel(); watcher?.close(); bridge?.stop(); });
+app.on('will-quit', () => { side.stop(); for (const id of [...terms.keys()]) killTerm(id); stopSite(); github.cancel(); watcher?.close(); bridge?.stop(); });

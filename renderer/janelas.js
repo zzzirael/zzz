@@ -37,7 +37,7 @@ const size = () => ({ W: desk.clientWidth, H: desk.clientHeight - 52 });
 
 function persist() {
   if (!key) return;
-  localStorage.setItem(key, JSON.stringify(Object.fromEntries([...wins].filter(([id]) => !APPS[id].icon).map(([id, w]) => [id, { box: w.box, open: w.open, min: w.min, max: w.max, z: w.z }]))));
+  localStorage.setItem(key, JSON.stringify(Object.fromEntries([...wins].filter(([id]) => !APPS[id].icon).map(([id, w]) => [id, { box: w.extra ? { ...w.box, x: w.box.x + w.extra.x, w: w.box.w - w.extra.w } : w.box, open: w.open, min: w.min, max: w.max, z: w.z }]))));
 }
 
 function place(w) {
@@ -71,6 +71,7 @@ function refresh() {
   // Com a área de trabalho limpa, os ícones já bastam.
   $('#barra').classList.toggle('escondida', ![...wins.values()].some(w => w.open));
   persist();
+  dispatchEvent(new Event('janelas'));
 }
 
 // Encolhe até o ícone na barra, para o olho saber para onde a janela foi.
@@ -167,6 +168,14 @@ function build(id, body) {
   $('#janelas').append(w.el);
 }
 
+// Alarga a janela para caber uma barra ao lado, sem espremer o que já estava nela. Com 0, volta ao que era.
+export function widen(id, px) {
+  const w = wins.get(id), b = w.box, { W } = size();
+  if (w.extra) { b.x += w.extra.x; b.w -= w.extra.w; w.extra = null; }
+  if (px) { const add = Math.max(0, Math.min(px, W - b.w)), x = Math.min(add, Math.max(0, b.x)); b.x -= x; b.w += add; w.extra = { x, w: add }; }
+  place(w); refresh();
+}
+
 // Janelas que só existem enquanto são usadas, como o chat de um agente.
 export function addWindow(id, app, body) {
   APPS[id] = app;
@@ -217,7 +226,7 @@ export function loadLayout(root) {
   try { saved = JSON.parse(localStorage.getItem(`janelas:${root.toLowerCase()}`)) || {}; } catch {}
   for (const [id, w] of wins) {
     const s = saved[id];
-    Object.assign(w, { open: !!s?.open, min: !!s?.min, max: !!s?.max, z: s?.z || 10, box: s?.box || defaults(id) });
+    Object.assign(w, { extra: null, open: !!s?.open, min: !!s?.min, max: !!s?.max, z: s?.z || 10, box: s?.box || defaults(id) });
     top = Math.max(top, w.z);
     place(w);
   }

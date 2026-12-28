@@ -185,6 +185,87 @@ const parts = {
     return a;
   },
 
+  async esteira() {
+    const a = await launch();
+    await ready(a); await claude(a);
+    // O comando passa pelo Claude Code de verdade: só vira o texto do comando se ele o reconhecer.
+    await say(a, '/pipeline ESTEIRA_TESTE');
+    await a.until(() => a.log.some(l => l.all.includes('Call ver_pipeline first')), 'comando /pipeline', 15000);
+    check('o Claude Code reconhece /pipeline', a.log.some(l => l.all.includes('Request: \\"ESTEIRA_TESTE\\"') || l.all.includes('ESTEIRA_TESTE')));
+    await a.until(() => a.js("!!document.querySelector('.pedido')?.textContent.includes('quer salvar uma pipeline')"), 'balão');
+    check('salvar pede permissão e mostra os comandos', await a.js("document.querySelector('.pedido').textContent.includes('node testes.js')") && !fs.existsSync(path.join(a.project, '.zzz')));
+    await sleep(300); await a.shot('esteira-pedido');
+    await press(a, '.pedido', 'Permitir');
+    const states = () => a.js("[...document.querySelectorAll('.estacao')].map(e=>e.dataset.ver).join()");
+    await a.until(async () => await states() === 'ok,quebrou,pulou', 'andamento', 20000);
+    check('a janela abre sozinha e mostra cada etapa', await a.js("!document.querySelector('#janela-pipeline').hidden"));
+    check('o arquivo fica no projeto', JSON.parse(fs.readFileSync(path.join(a.project, '.zzz/pipelines/jogo.json'), 'utf8')).etapas.length === 3);
+    check('a etapa mostra o agente responsável', (await a.js("document.querySelector('.estacao small').textContent")).startsWith('Artista'));
+    check('o erro aparece inteiro no zzz', (await a.js("document.querySelector('.pipe-saida pre')?.textContent||''")).includes('atravessa o chão'));
+    check('só a criação pediu permissão', !await a.js("document.querySelectorAll('.pedido').length"));
+    await sleep(500); await a.shot('esteira');
+    return a;
+  },
+
+  async lado() {
+    const a = await launch();
+    await ready(a); await claude(a);
+    await say(a, 'oi'); await a.until(() => a.js("document.querySelector('.agente')?.dataset.estado!=='working'&&document.querySelector('.agente')?.dataset.estado!=='idle'"), 'primeira resposta'); await sleep(900);
+    const wide = () => a.js("document.querySelector('#janela-claude').offsetWidth"), before = await wide();
+    await say(a, 'DEMORA_TESTE'); await a.until(() => a.log.some(l => l.all.includes('DEMORA_TESTE')), 'trabalho longo');
+    await say(a, '/btw LADO_TESTE onde fica a gravidade?');
+    await a.until(() => a.js("document.querySelector('#lado .de-fala')?.textContent.includes('src/jogador.lua')"), 'resposta ao lado');
+    check('responde ao lado enquanto o Claude trabalha', await a.js("document.querySelector('.agente').dataset.estado") === 'working');
+    check('a janela alarga em vez de espremer o terminal', await wide() - before === 340, String(await wide() - before));
+    await sleep(200); await a.shot('lado');
+    const last = t => a.log.filter(l => l.all.includes(t)).pop(), main = a.log.filter(l => l.all.includes('DEMORA_TESTE') && !l.all.includes('LADO_TESTE')).pop(), q = last('LADO_TESTE');
+    check('a cópia conhece a conversa e reaproveita o começo', q.all.includes('DEMORA_TESTE') && JSON.stringify(q.body.tools) === JSON.stringify(main.body.tools) && JSON.stringify(q.body.system.slice(1)) === JSON.stringify(main.body.system.slice(1)) && q.body.model === main.body.model);
+    await a.js("(()=>{const t=document.querySelector('#lado textarea');t.value='LADO_AGE cria um arquivo';t.form.requestSubmit()})()");
+    await a.until(() => a.js("document.querySelectorAll('#lado .de-fala')[1]?.textContent.includes('conversa principal')"), 'segunda resposta');
+    check('não consegue mexer no projeto', !fs.existsSync(path.join(a.project, 'invadiu.txt')));
+    check('lembra da pergunta anterior', last('LADO_AGE').all.includes('Earlier in this side panel'));
+    await a.until(() => a.js("document.querySelector('.agente').dataset.estado==='done'"), 'principal terminar');
+    await say(a, 'conferir'); await a.until(() => a.log.some(l => l.all.includes('conferir')), 'conferir');
+    check('a pergunta não entra na conversa principal', !last('conferir').all.includes('LADO_'));
+    await a.js("document.querySelector('#lado [aria-label^=Fechar]').click()"); await sleep(100);
+    check('fechar devolve o tamanho', await wide() === before);
+    return a;
+  },
+
+  async fixas() {
+    const a = await launch();
+    await ready(a); await claude(a);
+    for (let i = 0; i < 5; i++) { const n = a.log.length; await say(a, `linha ${i}\nduas\ntres\nquatro`); await a.until(() => a.log.length > n, 'mensagem ' + i); await a.until(() => a.js("document.querySelector('.agente').dataset.estado==='done'"), 'fim ' + i); await sleep(500); }
+    const rows = () => a.js("document.querySelector('#claude-tela .xterm-rows').innerText");
+    check('a barra de rolagem aparece', await a.js("(b=>getComputedStyle(b).opacity==='1'&&b.offsetWidth>8&&b.querySelector('.slider').offsetHeight<b.offsetHeight)(document.querySelector('#claude-tela .term.rola .scrollbar.vertical'))"));
+    // Clica no alto da barra, como você faria com o mouse.
+    const at = JSON.parse(await a.js("(r=>JSON.stringify({x:r.x+r.width/2,y:r.y+3}))(document.querySelector('#claude-tela .scrollbar.vertical').getBoundingClientRect())"));
+    for (const type of ['mousePressed', 'mouseReleased']) await a.cdp('Input.dispatchMouseEvent', { type, ...at, button: 'left', buttons: 1, clickCount: 1 });
+    await sleep(400);
+    check('clicar na barra mostra o começo', /linha 0/.test(await rows()), await rows()); await a.shot('rolagem');
+    await a.js("document.querySelector('#claude-tela .ao-fim').click()"); await sleep(300);
+    check('o botão volta para o fim', /linha 4/.test(await rows()) && await a.js("document.querySelector('#claude-tela .ao-fim').hidden"));
+    await say(a, 'PERGUNTA_TESTE');
+    await a.until(() => a.js("!!document.querySelector('#perguntas .opcao')"), 'pergunta fixa'); await sleep(900);
+    check('fica acima da mensagem, com o balão resumido', await a.js("(()=>{const p=document.querySelector('#perguntas .pedido').getBoundingClientRect(),f=document.querySelector('#conversa').getBoundingClientRect();return p.bottom<=f.top+1&&p.height>120&&!!document.querySelector('#pedidos .resumo')})()")); await a.shot('fixas');
+    await a.js("document.querySelector('#perguntas .opcao').click()");
+    await a.js("document.querySelector('#janela-claude [title=Minimizar]').click()"); await sleep(700);
+    check('com a conversa fechada, o balão abre inteiro', await a.js("!!document.querySelector('#pedidos .pedido:not(.resumo) .opcao')?.offsetHeight"));
+    await a.js("document.querySelector('#barra [data-app=claude]').click()"); await sleep(700);
+    check('voltar mantém o que já foi marcado', await a.js("document.querySelectorAll('#perguntas [aria-pressed=true]').length===1&&!!document.querySelector('#pedidos .resumo')"));
+    return a;
+  },
+
+  async escrita() {
+    const a = await launch();
+    await ready(a); await claude(a);
+    await say(a, 'PERGUNTA_UMA'); await a.until(() => a.js("!!document.querySelector('#perguntas .opcao')"), 'pergunta'); await sleep(600);
+    await say(a, 'verde limão');
+    await a.until(() => a.log.some(l => l.results && l.all.includes('verde limão')), 'resposta escrita', 6000).then(() => check('escrever no campo responde a pergunta', true), () => check('escrever no campo responde a pergunta', false));
+    await a.until(() => a.js("document.querySelector('#perguntas').hidden"), 'sumir'); check('respondida, a pergunta sai', true);
+    return a;
+  },
+
   async github() {
     const a = await launch();
     const git = (...x) => execFileSync(findGit(), x, { cwd: a.project, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });

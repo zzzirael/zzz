@@ -4,7 +4,7 @@ import { open } from './editor.js';
 import { openApp, setBadge } from './janelas.js';
 import { drawVillage, initVillage } from './vila.js';
 import { openChat, openAllChats, giveTo } from './chats.js';
-import { focusRequest, hasRequest } from './pedidos.js';
+import { focusRequest, hasRequest, answerText, canWrite } from './pedidos.js';
 import { focusClaude, startClaude, setBusy, sendToClaude } from './terms.js';
 
 let agents = [], sprites = {}, state = null, target = null, projectOpen = false;
@@ -119,11 +119,12 @@ function drawTarget() {
     box.dataset.nome = name + JSON.stringify(spriteOf(name));
     box.replaceChildren(h('span', { svg: drawSprite(spriteOf(name), 30) }), `Falando com ${titleOf(name)}`);
   }
-  $('#mensagem').placeholder = target ? `Peça algo para ${titleOf(target)}` : 'Peça algo para o Claude';
+  $('#mensagem').placeholder = target ? `Peça algo para ${titleOf(target)}` : canWrite() ? 'Escolha acima ou escreva sua resposta aqui' : 'Peça algo para o Claude';
   const waiting = state && [state.main, ...state.runs].some(r => r.status === 'waiting');
-  $('#aviso').textContent = waiting ? (names().some(hasRequest) ? 'Responda o balão para continuar.' : 'O Claude está esperando uma resposta sua no terminal.') : projectOpen && state && !state.ready && state.main.status !== 'off' ? 'Iniciando.' : '';
-  $('#conversa').classList.toggle('esperando', !!waiting);
+  $('#aviso').textContent = waiting ? (names().some(hasRequest) ? 'Responda a pergunta acima para continuar.' : 'O Claude está esperando uma resposta sua no terminal.') : projectOpen && state && !state.ready && state.main.status !== 'off' ? 'Iniciando.' : '';
+  $('#conversa').classList.toggle('esperando', !!waiting && !(!target && canWrite()));
 }
+addEventListener('perguntas', () => drawTarget());
 
 function options(name, x, y) {
   const a = agents.find(z => z.name === name);
@@ -202,6 +203,8 @@ export async function loadAgents() {
 }
 
 export async function talk(text) {
+  // Com uma pergunta do Claude aberta, o que você escreve é a resposta dela.
+  if (!target && await answerText(text)) return;
   await sendToClaude(target, text);
 }
 

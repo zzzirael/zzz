@@ -19,6 +19,8 @@ How zzz works:
 - An <ide> block in a message tells what the user has open or selected. Call contexto for a fresh view, and abrir to show a file to the user.
 - When the user asks for a new agent, use criar_agente rather than writing the file by hand: it also picks the costume. Agents are normal .claude/agents/*.md files, so edit those files to change an existing one.
 - You lead the agents. When a task clearly fits an existing agent's job, delegate it so the user can follow it live in that agent's chat window; run independent tasks in parallel. Do small things yourself. Messages starting with @agent-name come from that agent's chat: pass them on to it.
+- The Pipeline window draws the project's pipelines as an assembly line and only displays them. A project can have internal ones, which you create with salvar_pipeline and run yourself, only when the user asks, reporting each stage with comecar_pipeline and marcar_etapa. The user can type /pipeline for this. When they ask for "a pipeline", they mean an internal one unless they mention GitHub.
+- /btw opens a side panel where a separate copy of this conversation answers a quick question without interrupting you.
 - Lines like "PROGRESSO: 2/5" written by you or an agent move the progress bar.`;
 const JOBS = ['lider', 'design', 'codigo', 'arte', 'animacao', 'modelo', 'mapa', 'interface', 'efeitos', 'som', 'historia', 'inimigos', 'servidor', 'dados', 'loja', 'teste', 'desempenho', 'seguranca', 'pesquisa', 'traducao', 'divulgacao', 'lancamento'];
 
@@ -47,6 +49,36 @@ const TOOLS = [
     annotations: { readOnlyHint: true },
   },
   {
+    name: 'ver_pipeline',
+    description: 'The project\'s internal pipelines: their stages and how the last run went.',
+    inputSchema: { type: 'object', properties: {} },
+    annotations: { readOnlyHint: true },
+  },
+  {
+    name: 'salvar_pipeline',
+    description: 'Create or replace an internal pipeline of the project, drawn in the Pipeline window. Saves a file in .zzz/pipelines and runs nothing. The user approves it first.',
+    inputSchema: { type: 'object', properties: {
+      nome: { type: 'string', description: 'Pipeline name. Reusing a name replaces that pipeline.' },
+      etapas: { type: 'array', items: { type: 'object', properties: {
+        nome: { type: 'string', description: 'One to three words, in the user\'s language' },
+        faz: { type: 'string', description: 'What the stage does, in a few plain words' },
+        comando: { type: 'string', description: 'Shell command, when the stage is a command' },
+        agente: { type: 'string', description: 'Project agent responsible for it, if any' },
+        depois_de: { type: 'array', items: { type: 'string' }, description: 'Names of the stages that must pass first' },
+      }, required: ['nome', 'faz'] } },
+    }, required: ['nome', 'etapas'] },
+  },
+  {
+    name: 'comecar_pipeline',
+    description: 'Start recording a run of an internal pipeline and get its stages in order. It executes nothing: you run each stage and report it with marcar_etapa. Only when the user asked to run it.',
+    inputSchema: { type: 'object', properties: { pipeline: { type: 'string', description: 'Name; optional if there is only one' }, motivo: { type: 'string', description: 'Short title for the history, such as what changed' } } },
+  },
+  {
+    name: 'marcar_etapa',
+    description: 'Update a stage in the current run so the user sees it live: "rodando" right before doing it, then "ok" or "quebrou" with its real output.',
+    inputSchema: { type: 'object', properties: { pipeline: { type: 'string' }, etapa: { type: 'string' }, estado: { type: 'string', enum: ['rodando', 'ok', 'quebrou', 'pulou'] }, saida: { type: 'string', description: 'Relevant output. On failure, the full error.' } }, required: ['etapa', 'estado'] },
+  },
+  {
     name: 'abrir',
     description: 'Open a project file (code, image, audio or video) in the IDE so the user sees it, optionally at a line.',
     inputSchema: { type: 'object', properties: { path: { type: 'string' }, line: { type: 'integer' } }, required: ['path'] },
@@ -55,8 +87,8 @@ const TOOLS = [
 ];
 
 class Bridge {
-  constructor({ dir, onEvent, promptContext, getContext, openFile, permission, newAgent, runOutput, onStatus }) {
-    Object.assign(this, { dir, onEvent, promptContext, getContext, openFile, permission, newAgent, runOutput, onStatus });
+  constructor({ dir, onEvent, promptContext, getContext, openFile, permission, newAgent, runOutput, onStatus, pipeline }) {
+    Object.assign(this, { dir, onEvent, promptContext, getContext, openFile, permission, newAgent, runOutput, onStatus, pipeline });
     this.token = crypto.randomBytes(24).toString('hex');
   }
 
@@ -70,7 +102,7 @@ class Bridge {
 
   stop() {
     this.server?.close();
-    for (const f of [this.settingsFile, this.mcpFile]) if (f) try { fs.unlinkSync(f); } catch {}
+    for (const f of [this.settingsFile, this.mcpFile, this.sideFile]) if (f) try { fs.unlinkSync(f); } catch {}
   }
 
   writeConfig() {
@@ -87,9 +119,12 @@ class Bridge {
     const statusLine = { type: 'command', command: `curl.exe -s -m 4 -H "Authorization: Bearer ${this.token}" -H "Content-Type: application/json" --data-binary "@-" ${url}/estado` };
     fs.mkdirSync(this.dir, { recursive: true });
     this.settingsFile = path.join(this.dir, `claude-${process.pid}.json`);
+    this.sideFile = path.join(this.dir, `lado-${process.pid}.json`);
+    fs.writeFileSync(this.sideFile, JSON.stringify({ hooks: { PreToolUse: [{ hooks: [{ ...hook, url: `${url}/lado` }] }] } }, null, 1), { mode: 0o600 });
     this.mcpFile = path.join(this.dir, `mcp-${process.pid}.json`);
-    // Estas só leem o que está no zzz ou abrem uma aba, por isso não pedem permissão. Criar agente pede.
-    fs.writeFileSync(this.settingsFile, JSON.stringify({ hooks, statusLine, permissions: { allow: ['mcp__zzz__contexto', 'mcp__zzz__abrir', 'mcp__zzz__saida_do_projeto'] } }, null, 1), { mode: 0o600 });
+    // Estas só leem o que está no zzz, abrem uma aba ou anotam o andamento da pipeline, por isso não pedem permissão.
+    // Criar agente e salvar pipeline mexem no projeto, então pedem.
+    fs.writeFileSync(this.settingsFile, JSON.stringify({ hooks, statusLine, permissions: { allow: ['mcp__zzz__contexto', 'mcp__zzz__abrir', 'mcp__zzz__saida_do_projeto', 'mcp__zzz__ver_pipeline', 'mcp__zzz__comecar_pipeline', 'mcp__zzz__marcar_etapa'] } }, null, 1), { mode: 0o600 });
     fs.writeFileSync(this.mcpFile, JSON.stringify({ mcpServers: { zzz: { type: 'http', url: `${url}/mcp`, headers: auth } } }, null, 1), { mode: 0o600 });
   }
 
@@ -108,6 +143,8 @@ class Bridge {
     try { body = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { res.writeHead(400); return res.end(); }
     if (req.url === '/hook') return this.hook(body, res);
     if (req.url === '/estado') { try { this.onStatus(body); } catch (e) { console.error('estado', e); } res.writeHead(200); return res.end(); }
+    // A pergunta rápida só responde: qualquer ação dela é recusada aqui.
+    if (req.url === '/lado') { res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: 'Tools are switched off for side questions. Answer with what you already know.' } })); }
     if (req.url === '/mcp') return this.mcp(body, res);
     res.writeHead(404); res.end();
   }
@@ -153,6 +190,7 @@ class Bridge {
           if (name === 'contexto') return text(JSON.stringify(await this.getContext()));
           if (name === 'saida_do_projeto') return text(this.runOutput());
           if (name === 'abrir') { await this.openFile(String(args.path || ''), args.line); return text('ok'); }
+          if (['ver_pipeline', 'salvar_pipeline', 'comecar_pipeline', 'marcar_etapa'].includes(name)) return text(this.pipeline(name, args));
           if (name === 'criar_agente') return text(this.newAgent({ ...args, profissao: JOBS.includes(args.profissao) ? args.profissao : '' }));
         } catch (e) { return text(e.message, true); }
         return reply({ error: { code: -32602, message: 'Unknown tool' } });

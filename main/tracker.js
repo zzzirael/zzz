@@ -102,6 +102,8 @@ function describe(tool, input = {}) {
     case 'TodoWrite': case 'TaskCreate': case 'TaskUpdate': case 'TaskList': return 'Organizando as tarefas';
     case 'AskUserQuestion': return 'Fazendo uma pergunta';
     case 'ExitPlanMode': return 'Apresentando o plano';
+    case 'mcp__zzz__salvar_pipeline': return 'Montando a pipeline';
+    case 'mcp__zzz__comecar_pipeline': case 'mcp__zzz__marcar_etapa': return 'Rodando a pipeline';
     default: return String(tool || '').startsWith('mcp__zzz__') ? 'Olhando a IDE' : `Usando ${String(tool).split('__').pop()}`;
   }
 }

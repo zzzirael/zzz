@@ -468,3 +468,29 @@ dialog label { display: grid; gap: 4px; font-size: 13px; color: var(--fraco); }
 .pipe-antes button { padding: 6px; } .pipe-antes [aria-pressed=true] { box-shadow: inset 0 0 0 2px var(--texto); } .pipe-antes i, .pipe-antes button { display: block; }
 #pipeline > .nota { flex: none; padding: 8px 12px; font-size: 13px; }
 @media (prefers-reduced-motion: reduce) { .estacao li i { animation: none !important; } }
+.estacao .ver-saida { margin: 0 10px 8px; padding: 3px 8px; font-size: 12.5px; background: #ffffff12; } .estacao .ver-saida[aria-pressed=true] { background: #2c4a43; color: var(--mel); }
+.pipe-saida { flex: 0 1 40%; min-height: 80px; display: flex; flex-direction: column; background: var(--fundo-term); border-top: 1px solid var(--linha); } .pipe-saida b { flex: none; padding: 8px 12px 2px; font-size: 13px; }
+.pipe-saida pre { flex: 1; min-height: 0; margin: 0; padding: 4px 12px 10px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; font: 12.5px/1.5 "Cascadia Mono", Consolas, monospace; }
+
+/* pergunta rápida */
+.miolo > #lado { flex: 0 1 340px; min-width: 220px; border-left: 2px solid var(--linha); background: var(--painel); overflow: hidden; }
+.lado-topo { flex: none; display: flex; align-items: center; gap: 2px; padding: 6px 6px 6px 12px; background: #0f1b19; } .lado-topo b { flex: 1; } .lado-topo button { color: var(--fraco); }
+#lado .caixa { flex: none; padding: 8px; } #lado .falhou { color: var(--erro); } #lado .nota { padding: 0; }
+#lado .texto-msg { user-select: text; overflow-wrap: anywhere; } .pensando { animation: pisca-ponto 1s steps(2) infinite; }
+@media (prefers-reduced-motion: reduce) { .pensando { animation: none; } }
+
+/* rolagem sempre à vista */
+::-webkit-scrollbar { width: 12px; height: 12px; } ::-webkit-scrollbar-thumb { background: #5d8a7c; } ::-webkit-scrollbar-thumb:hover { background: var(--mel); }
+.term.rola .scrollbar.vertical { opacity: 1 !important; pointer-events: auto !important; background: #ffffff0d; }
+.term .scrollbar.vertical .slider { background: #5d8a7c !important; } .term .scrollbar.vertical .slider:hover, .term .scrollbar.vertical .slider.active { background: var(--mel) !important; }
+.ao-fim { position: absolute; right: 26px; bottom: 8px; z-index: 6; background: var(--mel); color: #1b2b28; font-weight: 600; box-shadow: 3px 3px 0 #0007; } .ao-fim:hover { background: #ffd27d; }
+
+/* perguntas presas acima da mensagem */
+#perguntas { flex: 0 1 auto; min-height: 0; max-height: 64%; display: flex; flex-direction: column; } #perguntas[hidden], .pedido[hidden] { display: none; }
+.pedido.fixo { position: relative; z-index: auto; width: auto !important; min-height: 0; overflow: auto; box-shadow: inset 0 4px 0 var(--mel); padding-top: 14px; animation: none; }
+.pedido.fixo::after { display: none; } .pedido.fixo.pisca { animation: pisca .36s steps(2) 2; }
+.pedido.fixo fieldset { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); } .pedido.fixo fieldset > :not(.opcao) { grid-column: 1 / -1; }
+.pedido.resumo { cursor: pointer; padding: 8px 10px; } .pedido.resumo > :not(header) { display: none; }
+/* o modo já aparece logo abaixo, na caixa de mensagem */
+.pedido.fixo footer { position: absolute; top: 16px; right: 14px; } .pedido.fixo footer > :not(.no-terminal) { display: none; } .pedido.fixo header { padding-right: 180px; }
+#claude-tela { min-height: 70px; }
